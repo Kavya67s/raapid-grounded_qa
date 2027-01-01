@@ -1,4 +1,4 @@
-# One-click setup on Render's free plan. Render asks for LLM_API_KEY; it is never stored in this repo.
+# Setup for Render (not deployed yet). Render asks for LLM_API_KEY; it is never stored in this repo.
 services:
   - type: web
     name: raapid-grounded-qa

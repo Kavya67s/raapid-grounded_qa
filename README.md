@@ -106,6 +106,6 @@ There is more on this in [the architecture note](docs/architecture_note.md).
 
 ## Hosting
 
-You can put it on Render's free plan with [this link](https://render.com/deploy?repo=https://github.com/Kavya67s/raapid-grounded_qa). It asks for your API key. A free service sleeps when nobody uses it, so the first page load can take about a minute.
+It is not hosted anywhere now. `render.yaml` is a setup file for Render, which I have not deployed yet, and Render may ask for a card: [deploy link](https://render.com/deploy?repo=https://github.com/Kavya67s/raapid-grounded_qa). It asks for your API key. A free service sleeps when nobody uses it, so the first page load can take about a minute.
 
 For other hosts there is a `Dockerfile`. Set `LLM_API_KEY` as a secret on the host, and set `TRUST_PROXY=1` if the host puts a proxy in front (Railway does). `/health` is the health check. The public page has daily and per-visitor limits. They slow down misuse of the free quota, but they are not real access control.
