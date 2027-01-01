@@ -1,5 +1,8 @@
 # Task 1: Architecture note
 
+**Live app (hosted on Railway):** [raapid-grounded-qa-production.up.railway.app](https://raapid-grounded-qa-production.up.railway.app)  
+**Code:** [github.com/Kavya67s/raapid-grounded_qa](https://github.com/Kavya67s/raapid-grounded_qa)
+
 ## What I built
 
 I built a small tool for medical coders. You ask a question about a patient note or a coding policy. It answers only from the documents, and it shows the proof for every claim. If the documents do not have the answer, it says so.

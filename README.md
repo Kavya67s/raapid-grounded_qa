@@ -2,6 +2,12 @@
 
 This is my submission for the RAAPID Applied AI Engineer assignment.
 
+**The app is live: [raapid-grounded-qa-production.up.railway.app](https://raapid-grounded-qa-production.up.railway.app)**
+
+It is hosted on Railway, so you can try it in your browser without installing anything. Click an example question, or type your own. A new answer usually takes 20 to 40 seconds.
+
+My written answers: [architecture note](docs/architecture_note.pdf) and [Task 2](docs/task2_answers.pdf).
+
 You ask a question about a patient note or a coding policy. The service finds the right part of the documents, answers from it, and shows the exact sentence or the lookup it used. If the documents don't have the answer, it says so. It does not guess.
 
 Example:
@@ -114,6 +120,6 @@ There is more on this in [the architecture note](docs/architecture_note.md).
 
 ## Hosting
 
-There is a live demo on Railway: https://raapid-grounded-qa-production.up.railway.app. It uses a free model key with daily limits, so it can be slow. If it is down, please run the app on your computer with the steps above. `render.yaml` is an extra setup file for Render, which I have not used.
+The app is live on Railway: https://raapid-grounded-qa-production.up.railway.app. It uses a free model key with daily limits, so it can be slow. If it is down, please run the app on your computer with the steps above. `render.yaml` is an extra setup file for Render, which I have not used.
 
 For other hosts there is a `Dockerfile`. Set `LLM_API_KEY` as a secret on the host, and set `TRUST_PROXY=1` if the host puts a proxy in front (Railway does). `/health` is the health check. The public page has daily and per-visitor limits. They slow down misuse of the free quota, but they are not real access control.

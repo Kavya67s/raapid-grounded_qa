@@ -61,7 +61,7 @@ Two good coders can disagree, so there is no perfect answer key. I would do this
 
 ## 6. Deployment call
 
-**I would not use it with real patient data yet.** If RAAPID's team needs it tomorrow, I would give them an internal demo with made-up documents only.
+**I would not use it with real patient data yet.** If RAAPID's team needs it tomorrow, I would give them a demo with made-up documents only. A public version of this is already live on Railway: [raapid-grounded-qa-production.up.railway.app](https://raapid-grounded-qa-production.up.railway.app). For the team, I would set it up like this:
 
 - **Hosting:** one container on a private network, with the model key in a secrets manager.
 - **Access:** company login for a small group, with a request limit for each person.
