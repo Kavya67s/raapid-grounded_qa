@@ -157,6 +157,12 @@ class GroundedQA:
             log.error("unexpected failure: %s", type(exc).__name__)
             reasons.append("internal_error")
             return finish("error", missing=["An internal error occurred."])
+        # A timeout counts unless the same lookup later worked; another lookup working does not help.
+        worked = {(c.name, c.arguments) for c in calls if c.ok}
+        timed_out = any(c.output.get("error") == "timeout" and (c.name, c.arguments) not in worked for c in calls)
+        tool_failed = timed_out or bool({c.name for c in calls if not c.ok} - {c.name for c in calls if c.ok})
+        if tool_failed:
+            reasons.append("tool_failure")
         if answer is None or problems:
             reasons.append("output_failed_validation")
             return finish("error", missing=[
@@ -169,12 +175,8 @@ class GroundedQA:
             status = "partial"
         if status == "partial" or usage.repairs:
             confidence = "medium" if confidence == "high" else confidence
-        # A timeout counts unless the same lookup later worked; another lookup working does not help.
-        worked = {(c.name, c.arguments) for c in calls if c.ok}
-        timed_out = any(c.output.get("error") == "timeout" and (c.name, c.arguments) not in worked for c in calls)
-        if timed_out or {c.name for c in calls if not c.ok} - {c.name for c in calls if c.ok}:
+        if tool_failed:
             confidence = "low"
-            reasons.append("tool_failure")
         if status == "insufficient_context":
             confidence = "low"
             reasons.append("answer_not_supported_by_documents")

@@ -269,7 +269,13 @@ def wrong_hcc(f: Facts) -> list[str]:
     """If a claim names codes and HCCs together, each HCC must belong to one of those codes."""
     named = {n for group in re.findall(r"\bHCCs?\s*((?:\d{2,3}(?:\s*(?:,|and|/)\s*(?:HCC\s*)?)?)+)", f.text, re.I) for n in re.findall(r"\d+", group)}
     allowed = {str(ICD[c]["mock_hcc"]).removeprefix("HCC ") for c in f.codes if c in ICD}
-    return [f"[hcc_mismatch] HCC {n} does not belong to a code in this claim." for n in sorted(named - allowed)] if allowed else []
+    problems = [f"[hcc_mismatch] HCC {n} does not belong to a code in this claim." for n in sorted(named - allowed)] if allowed else []
+    # The lookup has HCC numbers only. "HCC 37 (Diabetes with Chronic Complications)" comes from the model's memory.
+    known = set(tokenize(f"{f.quotes} {f.tool_text}")) | TASK_TERMS | set(tokenize("mock v28 cms category model mapped mapping"))
+    for name in re.findall(r"\bHCC \d{2,3} ?\(([^)]*)\)", f.text, re.I):
+        if {t for t in tokenize(name) if t.isalpha()} - known:
+            problems.append(f"[hcc_name_not_in_evidence] the name \"{name}\" is not in the quotes or the lookup. Give the HCC number only.")
+    return problems
 
 
 def description_words(code: str) -> set[str]:

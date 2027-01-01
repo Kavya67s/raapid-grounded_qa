@@ -69,7 +69,7 @@ def failures(case: dict, r) -> list[str]:
 
 
 def reworded(qa: GroundedQA) -> int:
-    """Chunk-level search test: 24 reworded questions that were not used for tuning."""
+    """Chunk-level search test: 24 reworded questions. Some everyday words were added to the search after the first runs."""
     cases = json.loads((config.ROOT / "evals" / "paraphrases.json").read_text(encoding="utf-8"))
     found = first = 0
     for case in cases:

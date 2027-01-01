@@ -32,9 +32,11 @@ def check_eligibility(patient_id: str, date_of_service: str) -> dict:
     row = ELIG.get(patient_id.strip().upper())
     if row is None:
         return {"found": False}
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_of_service):   # Python also accepts 20260905, which later checks would miss
+        raise ValueError("date_of_service must be YYYY-MM-DD")
     day = date.fromisoformat(date_of_service)
     active = date.fromisoformat(row["start"]) <= day <= date.fromisoformat(row["end"])
-    return {"found": True, "active": active, "date_of_service": date_of_service, **row}
+    return {"found": True, "active": active, "date_of_service": day.isoformat(), **row}
 
 
 REGISTRY = {"icd10_lookup": icd10_lookup, "check_eligibility": check_eligibility}

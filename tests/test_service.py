@@ -1708,3 +1708,27 @@ def test_other_uses_of_everyday_words_do_not_find_a_policy_by_synonym():
 def test_scorer_knows_a_real_denial(answer_text, denies):
     from evals.run_eval import wrongly_denies
     assert wrongly_denies(answer_text, "COPD|J44") is denies
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("E11.22 maps to HCC 37 (Diabetes with Chronic Complications), supported for PT-1001.", False),
+    ("E11.22 maps to HCC 37 (type 2 diabetes mellitus with diabetic chronic kidney disease), supported for PT-1001.", True),
+    ("E11.22 maps to HCC 37, supported for PT-1001.", True)])
+def test_hcc_name_from_memory_is_rejected(text, ok):
+    reply = quoting(text, ["note-1001-a#3"], ["treated"], ["T1"])
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="E11.22"), *[reply] * 3)).ask("Which HCC is supported for the diabetes of PT-1001?")
+    assert (r.status == "answered") is ok and (ok or "hcc_name_not_in_evidence" in r.rejected_checks)
+
+
+def test_eligibility_takes_only_dashed_dates():
+    from app import tools
+    assert not tools.execute("check_eligibility", '{"patient_id": "PT-1002", "date_of_service": "20260905"}', "PT-1002")["ok"]
+    assert tools.execute("check_eligibility", '{"patient_id": "PT-1002", "date_of_service": "2026-09-05"}', "PT-1002")["result"]["active"]
+
+
+def test_withheld_answer_says_that_a_lookup_failed(monkeypatch):
+    monkeypatch.setenv("SIMULATE_TOOL_TIMEOUT", "icd10_lookup")
+    monkeypatch.setattr(config, "TOOL_TIMEOUT_S", 0.05)
+    guess = answer(("The code for COPD is J44.9.", "note-1002#3", COPD_QUOTE, [], ["treated"]))
+    r = GroundedQA(ScriptedLLM(COPD, guess, guess, guess)).ask(COPD_Q)
+    assert r.status == "error" and {"tool_failure", "output_failed_validation"} <= set(r.review_reasons)

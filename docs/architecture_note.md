@@ -51,7 +51,7 @@ The questions cover supported, problem-list-only and "possible" diagnoses, eligi
 | **Three harder questions, final code** | same pair | **3/3 and 3/3** |
 | Older version: ten main, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 
-Three earlier runs lost a point, and each time the answer was right and my scorer was wrong. For example, it read "no exacerbation" as a "no". I fixed the scorer, added tests for it, and ran everything again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. There are also 359 offline tests.
+Four earlier runs lost a point. Once it was a real miss: gpt-oss-120b left out the COPD code. Three times the answer was right and my scorer was wrong, for example it read "no exacerbation" as a "no". I fixed the scorer, added tests, and ran everything again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. There are also 364 offline tests.
 
 I also tested the checks with wrong claims that have real quotes. Each set has 12 wrong and 10 correct claims:
 
@@ -70,7 +70,7 @@ Over the two final runs, a question that reached the model used 5,809 input and 
 
 ## Known limits
 
-- The second reader is a model, so it can be wrong too.
+- The second reader is a model, so it can be wrong too. Both models are from NVIDIA, so they may share blind spots.
 - A wrong but related code can pass if the better code is not in my ten-code table. The coder has to catch this.
 - A list can be incomplete. The injection filter only knows obvious wording, and it also removes the text after it in that section.
 - The data is tiny. The HCC numbers (V28) need checking against CMS. MEAT is an industry habit, not a CMS rule.

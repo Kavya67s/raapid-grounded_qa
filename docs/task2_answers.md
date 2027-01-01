@@ -30,9 +30,9 @@ Cut-off JSON takes the same path. I do not auto-close it, because a shorter list
 |---|---|---|---|---|
 | One model pass, code runs the tool | 135M | 15M | **about $55/month** | about $630/month |
 | Two passes, tool result goes back to the model | 278M | 17.5M | about $104/month | about $1,095/month |
-| One pass plus a second reader, as in Task 1 (about double) | 270M | 30M | about $110/month | about $1,260/month |
+| One pass plus a second reader (about double) | 270M | 30M | about $110/month | about $1,260/month |
 
-**Latency:** about 2 to 3 seconds per document, based on the 2.7 seconds I measured with qwen3.8-27b and no second check. With a reasoning model and the second check it was about 23 seconds. 50,000 a month is about 1,700 a day, and 1,700 x 3 seconds is about 1.5 hours for one worker. Token-per-minute limits will matter before compute does.
+**Latency:** about 2 to 3 seconds per document, based on the 2.7 seconds I measured with qwen3.8-27b and no second check. With a reasoning model and the second check it was about 23 seconds. At my measured Task 1 token counts, 50,000 a month would cost about $150 on the small tier, because that model thinks a lot. 50,000 a month is about 1,700 a day, and 1,700 x 3 seconds is about 1.5 hours for one worker. Token-per-minute limits will matter before compute does.
 
 **The one change I would make:** use the batch API, listed at 50% off. Nobody is waiting for a summary on screen, and the model and prompt stay the same, so accuracy should too. It needs the one-pass design, with code running the tool. At the small tier, a coder's time will cost far more than the tokens, so I would not trade accuracy for a cheaper model.
 

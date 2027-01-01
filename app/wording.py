@@ -44,7 +44,7 @@ MEAT_CUES = {
                             r"blood pressure|NYHA|reviewed|\d+/\d+)\b", re.I),
     "assessed": re.compile(r"\b(stable|controlled|compensated|decompensated|stage|class|chronic|severity)\b", re.I),
     "treated": re.compile(r"\b(continue\w*|start\w*|renew\w*|reduce\w*|increase\w*|prescrib\w*|refill\w*|treat\w*|"
-                          r"therapy|inhaler|medication|metformin|\d+ ?mg|controlled on|given|counselled)\b", re.I),
+                          r"therapy|inhaler|medication|metformin|\d+ ?mg|controlled on|given|counselled|rest, ice|compression)\b", re.I),
 }
 
 

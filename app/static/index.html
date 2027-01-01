@@ -96,7 +96,7 @@ const busy = on => document.querySelectorAll("#go, .examples button").forEach(b 
 async function ask(q) {
   const mine = ++latest;
   const box = $("result"); box.hidden = false; busy(true);
-  box.replaceChildren(el("p", "Reading the documents. This usually takes a few seconds, but can take two or three minutes when the free model is busy."));
+  box.replaceChildren(el("p", "Reading the documents. This usually takes about 20 seconds, but can take two or three minutes when the free model is busy."));
   try {
     const res = await fetch("/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q }) });
     const data = await res.json().catch(() => ({ detail: "Something went wrong on our side. Please try another question." }));
