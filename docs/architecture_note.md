@@ -30,7 +30,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. If it cannot run, the answer is withheld.
 
-**What I removed.** I first tried to catch wrong meaning with more word rules. Each new rule also rejected some correct answers, and reworded mistakes still got through. The second reader measured clearly better, so I deleted the rules that only guessed.
+**What I removed.** I first tried to catch wrong meaning with more word rules. They rejected some correct answers and still missed reworded mistakes. The second reader measured clearly better, so I deleted them.
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record.
 
@@ -40,7 +40,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 ## Evaluation
 
-Ten live questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and questions the model knows but the documents do not. The scorer also checks that a yes is not really a no.
+Ten live questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and questions the model knows but the documents do not.
 
 | Run | Answering model, second reader | Result |
 |---|---|---|
@@ -61,7 +61,7 @@ Models differ because free plans have small daily limits. I also tested the chec
 
 The one that got through was a false "no": that COPD had no MEAT evidence. I have since added the question to the reader's prompt.
 
-**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That is fixed, and it is why the second reader exists, but ten questions are too few to find every problem like it.
+**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That is fixed, but ten questions are too few to find every problem like it.
 
 ## Cost and scale
 
