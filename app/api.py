@@ -1,4 +1,5 @@
 """HTTP API and demo page. Run: uvicorn app.api:app"""
+import ipaddress
 import logging
 import threading
 from functools import lru_cache
@@ -51,7 +52,7 @@ async def page() -> FileResponse:
 
 @app.get("/health")
 async def health() -> dict:
-    return {"status": "ok", "chunks": len(get_service().store.chunks), "model_key_set": bool(config.LLM_API_KEY)}
+    return {"status": "ok" if config.LLM_API_KEY else "needs_key", "chunks": len(get_service().store.chunks)}
 
 
 @app.get("/examples")
@@ -72,7 +73,12 @@ def ask(body: AskRequest, request: Request) -> ServiceResponse:
         return _saved[body.query]
     visitor = request.client.host if request.client else "unknown"
     if config.TRUST_PROXY:   # the last address is the one our own proxy saw
-        visitor = request.headers.get("x-forwarded-for", "").split(",")[-1].strip() or visitor
+        visitor = ",".join(request.headers.getlist("x-forwarded-for")).split(",")[-1].strip() or visitor
+    if ":" in visitor:       # one IPv6 user owns a whole /64, so count that as one visitor
+        try:
+            visitor = str(ipaddress.ip_network(f"{visitor}/64", strict=False))
+        except ValueError:
+            pass
     if not _slots.acquire(blocking=False):
         raise HTTPException(503, "The demo is busy. Please try again in a moment.")
     try:

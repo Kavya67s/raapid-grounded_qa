@@ -55,14 +55,15 @@ def chunk_document(raw: str) -> list[Chunk]:
     header, _, body = raw.partition("\n\n")
     meta = dict(line.split(": ", 1) for line in header.splitlines() if ": " in line)
     chunks: list[Chunk] = []
-    for block in re.split(r"(?m)^## ", body):
-        if not block.strip():
-            continue
+    intro, *blocks = re.split(r"(?m)^## ", body)
+    for block in ([f"Note\n{intro}"] if intro.strip() else []) + blocks:   # text before any heading is kept
         section, _, text = block.partition("\n")
         for piece in pack_sentences(split_sentences(text), config.CHUNK_MAX_WORDS,
                                     config.CHUNK_OVERLAP_SENTENCES):
             chunks.append(Chunk(f"{meta['doc_id']}#{len(chunks) + 1}", meta["doc_id"], meta["type"],
                                 meta.get("patient_id"), meta["title"], section.strip(), piece, meta.get("core") == "true"))
+    if not chunks:
+        raise ValueError(f"{meta.get('doc_id', 'document')} has no text")
     return chunks
 
 

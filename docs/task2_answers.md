@@ -61,6 +61,6 @@ There is no single answer key, so I would measure against experts and measure th
 - **Hosting:** one container on a private network, with the model key in a secrets manager.
 - **Access:** company sign-on for a small named group, with a request limit per person.
 - **Monitoring:** the service already logs status, repairs and latency without any question or answer text. I would chart those and alert on changes.
-- **Rollback:** image, prompt, model and corpus share one version number, so going back is one switch.
+- **Rollback:** I would give the image, prompt, model and documents one shared version number, which I have not built yet, so that going back is one switch.
 
 **Before real users or real charts:** a BAA and zero retention with the model provider, per-patient access control, encryption and audit logs, de-identification that also catches names, and a coder-labelled evaluation with an agreed pass mark. A certified coder must accept or reject every code, and nothing goes to a payer automatically.

@@ -57,6 +57,11 @@ class Hit:
     score: float
 
 
+class Hits(list):
+    """Search results. left_out is true if the word budget forced us to drop some."""
+    left_out = False
+
+
 class VectorStore:
     def __init__(self, chunks: list[Chunk]):
         self.chunks = chunks
@@ -119,10 +124,11 @@ class VectorStore:
                          if c.chunk_id not in seen and (c.core or (
                              (c.doc_id in docs or (about_chart and is_note(c))) and c.section.lower().startswith("assessment")))]
                 notes += extra
-        kept, words = [], 0
+        kept, words = Hits(), 0
         for hit in sorted(notes + policies, key=lambda h: -h.score):
             words += len(hit.chunk.text.split())
             if words > config.CONTEXT_MAX_WORDS:
+                kept.left_out = True
                 break
             kept.append(hit)
         return kept

@@ -11,6 +11,10 @@ from . import config
 class LLMError(Exception):
     """The model could not be reached after retries."""
 
+    def __init__(self, message: str, rest_s: float = 60.0):
+        super().__init__(message)
+        self.rest_s = rest_s   # how long to leave this model alone
+
 
 class SetupError(LLMError):
     """Retrying will not help: the key is missing or was refused."""
@@ -53,20 +57,22 @@ class ChatClient:
         models = [self.model, *config.LLM_FALLBACK_MODELS]
         ready = [m for m in models if time.monotonic() >= self._resting.get(m, 0)] or models
         for model in ready:
+            # With a backup left, do not sit through retries: move on after one failure.
+            tries = config.LLM_MAX_RETRIES if model == ready[-1] else 1
             try:
-                message, usage = self._chat_one({**body, "model": model}, deadline)
+                message, usage = self._chat_one({**body, "model": model}, deadline, tries)
                 return message, {**usage, "model": model}
             except (SetupError, BadGeneration, BadRequest, DeadlinePassed):
                 raise   # another model would not help
             except LLMError as exc:
                 error = exc
-                self._resting[model] = time.monotonic() + 300   # do not make every request rediscover this
+                self._resting[model] = time.monotonic() + exc.rest_s   # do not make every request rediscover this
         raise error
 
-    def _chat_one(self, body: dict, deadline: float | None) -> tuple[dict, dict]:
+    def _chat_one(self, body: dict, deadline: float | None, tries: int) -> tuple[dict, dict]:
         """One model. Retries 429, 5xx and network errors with backoff."""
         last, waited = "", 0.0
-        for attempt in range(config.LLM_MAX_RETRIES):
+        for attempt in range(tries):
             delay = min(2 ** attempt, 20) + random.random()
             left = config.LLM_TIMEOUT_S if deadline is None else deadline - time.monotonic()
             if left <= 0:
@@ -96,13 +102,13 @@ class ChatClient:
                 except ValueError:
                     pass
                 if delay > config.MAX_RETRY_WAIT_S:
-                    raise LLMError(f"{last}: quota used up")
-            if attempt < config.LLM_MAX_RETRIES - 1:
+                    raise LLMError(f"{last}: quota used up", rest_s=min(delay, 900))
+            if attempt < tries - 1:
                 if deadline is not None and time.monotonic() + delay >= deadline:
-                    raise LLMError(f"{last}: no time left to wait")
+                    raise DeadlinePassed(f"{last}: no time left to wait")
                 self._sleep(delay)
                 waited += delay
-        raise LLMError(f"model unavailable after {config.LLM_MAX_RETRIES} attempts ({last})")
+        raise LLMError(f"model unavailable after {tries} attempt(s) ({last})", rest_s=max(delay, 30))
 
     @staticmethod
     def _error_message(r: httpx.Response) -> str:

@@ -14,8 +14,8 @@ from .phi import redact
 from .retrieval import Hit, VectorStore
 from .schema import Claim, ServiceResponse, Source, ToolCall, Usage, answer_schema
 from .text import clean, patient_ids
-from .validation import check_grounding, find_codes, parse, rule_names
-from .wording import NEGATIVE_CLAIM, SUPPORT
+from .validation import GUESSES, check_grounding, find_codes, parse, rule_names
+from .wording import NEGATION, SUPPORT
 
 log = logging.getLogger("grounded_qa")
 
@@ -119,7 +119,10 @@ class GroundedQA:
             return finish("insufficient_context", missing=[f"No documents are held for {patient}."])
 
         # 2. Retrieve. With nothing relevant we refuse here, without calling the model.
-        hits += self.store.search(query, patient)
+        found = self.store.search(query, patient)
+        hits += found
+        if found.left_out:
+            reasons.append("some_documents_left_out")
         if any(h.chunk.doc_id in self.altered for h in hits):
             reasons.append("suspicious_document_text_removed")
         if not hits:
@@ -155,9 +158,16 @@ class GroundedQA:
             status = "partial"
         if status == "partial" or usage.repairs:
             confidence = "medium" if confidence == "high" else confidence
-        if {c.name for c in calls if not c.ok} - {c.name for c in calls if c.ok}:
+        # A timeout counts unless the same lookup later worked; another lookup working does not help.
+        worked = {(c.name, c.arguments) for c in calls if c.ok}
+        timed_out = any(c.output.get("error") == "timeout" and (c.name, c.arguments) not in worked for c in calls)
+        if timed_out or {c.name for c in calls if not c.ok} - {c.name for c in calls if c.ok}:
             confidence = "low"
             reasons.append("tool_failure")
+        if checked[-1] == "overruled":
+            checked.append("passed")
+            confidence = "medium" if confidence == "high" else confidence
+            reasons.append("checks_disagree")
         if checked[-1] == "unavailable":
             confidence = "medium" if confidence == "high" else confidence
             reasons.append("second_check_unavailable")
@@ -171,7 +181,7 @@ class GroundedQA:
         if patient and answer.claims:
             reasons.append("patient_answer_needs_certified_coder")
             reasons += self._coverage_warnings(answer.claims, patient, hits)
-        elif any(NEGATIVE_CLAIM.search(c.text) for c in answer.claims):
+        elif any(NEGATION.search(c.text) for c in answer.claims):
             reasons.append("policy_answer_is_negative_check_wording")
         return finish(status, [self._coverage_in_code(c, calls) for c in answer.claims], confidence, missing)
 
@@ -280,8 +290,13 @@ class GroundedQA:
             answer, problems = (None, [rejected]) if rejected else parse(raw)
             if answer:
                 problems = check_grounding(answer, chunks, calls, patient, query)
-            if answer and answer.claims and not problems and config.SECOND_CHECK:
+            guesses = [p for p in problems if rule_names([p])[0] in GUESSES]
+            if answer and answer.claims and len(guesses) == len(problems) and config.SECOND_CHECK:
                 problems = self._second_check(answer.claims, chunks, calls, usage, checked, deadline)
+                if checked[-1] != "passed":
+                    problems = guesses            # no second opinion, so the guesses decide
+                elif guesses and not problems:
+                    checked.append("overruled")   # accepted, but tell the reviewer
             rejected_rules += rule_names(problems)
             if not problems or usage.repairs >= config.MAX_REPAIRS:
                 return answer, problems

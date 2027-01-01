@@ -54,9 +54,9 @@ SIMULATE_TOOL_TIMEOUT=icd10_lookup python -m app.cli --pretty "Which ICD-10 code
 
 1. Clean the question and hide things like phone numbers and SSNs.
 2. Search only the notes of the patient in the question, plus the policies.
-3. If nothing matches, stop here and say so. No model call is made.
+3. If a policy question matches nothing, stop here and say so. No model call is made. For a patient question, send that patient's short chart instead, because the words may just be different.
 4. Send the matching parts to the model. It can call two tools: `icd10_lookup` and `check_eligibility`.
-5. Check the model's answer with code. Is the quote real? Was the code looked up? Is it the right patient? Does the note say "possible"?
+5. Check the model's answer with code. Is the quote real? Was the code looked up? Is the quote about the same disease as the code? Does the note say "possible"?
 6. Ask the model again, in a separate call, whether each quote really supports its claim.
 7. If a check fails, tell the model what was wrong and let it try again, two times at most. If it still fails, don't show the answer.
 
@@ -101,4 +101,4 @@ There is more on this in [the architecture note](docs/architecture_note.md).
 
 ## Hosting
 
-There is a `Dockerfile`. Set `LLM_API_KEY` as a secret on the host, and set `TRUST_PROXY=1` if the host puts a proxy in front (Railway does). `/health` is the health check. The public page has daily and per-visitor limits so that one person can't use up the free quota.
+There is a `Dockerfile`. Set `LLM_API_KEY` as a secret on the host, and set `TRUST_PROXY=1` if the host puts a proxy in front (Railway does). `/health` is the health check. The public page has daily and per-visitor limits. They slow down misuse of the free quota, but they are not real access control.

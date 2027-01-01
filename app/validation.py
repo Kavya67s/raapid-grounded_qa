@@ -24,6 +24,8 @@ from .wording import (COVERAGE, MEAT_CUES, MUST, NEED_NOT, NEGATION, NOT_CURRENT
 
 DOTTED_CODE = re.compile(r"\b[A-TV-Z]\d[0-9A-Z]\.[0-9A-Z]{1,4}\b", re.I)
 SHORT_CODE = re.compile(r"\b(?!V2[48]\b)[A-TV-Z]\d\d\b(?!\.\w)")  # I10, N18; not the V24/V28 model names
+# Rules that only guess from shared words. The second reader may overrule these, not the others.
+GUESSES = {"off_subject", "false_absence", "denial_contradicted", "detail_not_in_quote", "number_only_in_denial"}
 FILLER = set("not no only appear cannot must so since".split())   # in a "no", these are not its subject
 NUMBER = re.compile(r"(?<![A-Za-z\d.])\d+(?:\.\d+)?(?:[a-z]\b)?")
 WORD_NUMBERS = {w: str(n) for n, w in enumerate(
@@ -144,6 +146,7 @@ def gather(claim: Claim, chunks: dict[str, Chunk], good_tools: dict[str, ToolCal
     """Check that the cited things exist, then work out what the claim is about."""
     cited = []
     for c in claim.citations:
+        c.quote = c.quote.replace("&lt;", "<")   # the prompt escapes "<", so an exact copy has "&lt;"
         chunk, quote = chunks.get(c.chunk_id), normalize(c.quote)
         if chunk is None:
             problems.append(f"[unknown_chunk] {c.chunk_id} was not supplied.")
@@ -193,7 +196,8 @@ def check_form(f: Facts) -> list[str]:
             problems.append(f"[code_not_looked_up] icd10_lookup has not confirmed {code}.")
     titles = " ".join(c.title for c, _ in f.cited)
     for number in sorted(find_numbers(f.text) - find_numbers(f"{f.quotes} {titles} {f.tool_text}")):
-        problems.append(f"[number_not_in_evidence] the number {number} is not in the quotes or tool results.")
+        rule = "number_only_in_denial" if f.denial else "number_not_in_evidence"
+        problems.append(f"[{rule}] the number {number} is not in the quotes or tool results.")
     if f.patient and f.asserts and not f.notes and not restates_policy(f):
         problems.append("[note_required] keep the code, but add to this same claim a citation quoting the "
                         "diagnosis in the patient note.")
@@ -224,7 +228,8 @@ def check_subject(f: Facts) -> list[str]:
 def check_denial(f: Facts) -> list[str]:
     """A wrong "no" loses a real diagnosis, so it may not quote evidence that says "yes"."""
     best = max((e.overlap for e in f.evidence), default=0)
-    if best and NEED_NOT.search(f.text) and all(MUST.search(e.sentence) for e in f.evidence if e.overlap == best):
+    allowed = re.search(r"\b(?:cannot|not|never)\b.*\bwithout\b", f.text, re.I)   # "cannot be sent without review"
+    if best and NEED_NOT.search(f.text) and not allowed and all(MUST.search(e.sentence) for e in f.evidence if e.overlap == best):
         return ["[opposite_meaning] the quoted rule says this is required."]
     if not (f.patient and denies_condition(f.text)) or re.search(r"\bcover(ed|age)\b", f.text, re.I):
         return []
@@ -258,7 +263,10 @@ def check_positive(f: Facts) -> list[str]:
     about = f.closest_notes
     if not about:
         return problems
-    if all(UNCERTAIN.search(e.part) for e in about) and (f.asserts or not UNCERTAIN.search(f.text)):
+    parts = [p for c, q in f.cited if c.doc_type == "clinical_note" for s in quoted_sentences(c, q) for p in findings(c, s)]
+    sure = {t for p in parts if not UNCERTAIN.search(p) for t in tokenize(p)}
+    only_maybe = any(f.subject & set(tokenize(p)) - sure for p in parts if UNCERTAIN.search(p))
+    if (only_maybe or all(UNCERTAIN.search(e.part) for e in about)) and (f.asserts or not UNCERTAIN.search(f.text)):
         problems.append("[uncertain_diagnosis] the note only calls this possible or suspected.")
     elif f.asserts and uncertain_elsewhere(f.subject, about[0].overlap, f.chunks):
         problems.append("[conflicting_notes] another passage only calls this possible or suspected.")
@@ -272,6 +280,7 @@ def check_positive(f: Facts) -> list[str]:
     if f.patient and f.asserts and not shown_meat(f):
         problems.append("[meat_missing] list a MEAT element in meat, and quote the words in the note that show it.")
 
+    problems += codes_without_evidence(f)
     certain = " ".join(p for c, q in f.cited for s in quoted_sentences(c, q) for p in findings(c, s)
                        if not NEGATION.search(p))
     plain = re.sub(r"\b(?:no|not|without)\b[^,;.]*", " ", f.text, flags=re.I)
@@ -283,6 +292,25 @@ def check_positive(f: Facts) -> list[str]:
         if stage and stage.group() not in normalize(f.quotes):
             problems.append(f"[stage_mismatch] {code} means {stage.group()}, which the quotes do not say.")
     return problems
+
+
+def codes_without_evidence(f: Facts) -> list[str]:
+    """Each code or HCC needs a quoted sentence about its own disease. A shared word such as
+    "chronic" is not enough: most words of the code's description must be there."""
+    if not (f.patient and f.asserts):
+        return []
+    sentences = [set(tokenize(s)) for c, q in f.cited
+                 if c.doc_type == "clinical_note" and not WEAK_SECTION.search(c.section) for s in quoted_sentences(c, q)]
+
+    def shown(code: str) -> bool:
+        words = set(tokenize(ICD[code]["description"])) - {"unspecifi", "unspecified", "without", "complication"}
+        return any(len(words & s) * 2 > len(words) for s in sentences)
+
+    missing = [c for c in sorted(f.codes) if c in ICD and not shown(c)]
+    for hcc in {row["mock_hcc"] for row in ICD.values() if row["mock_hcc"]}:
+        if re.search(rf"\b{hcc}\b", f.text) and not any(shown(c) for c, row in ICD.items() if row["mock_hcc"] == hcc):
+            missing.append(hcc)
+    return [f"[code_without_evidence] no quoted assessment in the note is about the disease of {c}." for c in missing]
 
 
 def uncertain_elsewhere(subject: set[str], need: int, chunks: dict[str, Chunk]) -> bool:
@@ -303,6 +331,22 @@ def check_claim(f: Facts) -> list[str]:
     if f.evidence:
         problems += check_subject(f) + (check_denial(f) if f.denial else check_positive(f))
     return problems
+
+
+MONTHS = {m: n for n, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+
+
+def dates_in(text: str) -> set[str]:
+    """Dates as YYYY-MM-DD. For 10/05/2026 both readings count, because we cannot know which is meant."""
+    found = set(ISO_DATE.findall(text))
+    for a, b, year in re.findall(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b", text):
+        found |= {f"{year}-{int(m):02}-{int(d):02}" for m, d in ((a, b), (b, a)) if int(m) <= 12 and int(d) <= 31}
+    names = "|".join(MONTHS)
+    for month, day, year in re.findall(rf"\b({names})[a-z]*\.? (\d{{1,2}})(?:st|nd|rd|th)?,? (\d{{4}})\b", text, re.I):
+        found.add(f"{year}-{MONTHS[month.lower()]:02}-{int(day):02}")
+    for day, month, year in re.findall(rf"\b(\d{{1,2}})(?:st|nd|rd|th)? ({names})[a-z]*\.?,? (\d{{4}})\b", text, re.I):
+        found.add(f"{year}-{MONTHS[month.lower()]:02}-{int(day):02}")
+    return found
 
 
 def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[ToolCall],
@@ -327,7 +371,7 @@ def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[Tool
                 or find_numbers(item) - find_numbers(sources)):
             problems.append("[missing_info_unsourced] missing_information contains a patient, code or number "
                             "that appears in no source.")
-    asked_dates = set(ISO_DATE.findall(query))
+    asked_dates = dates_in(query)
     facts = []
     for n, claim in enumerate(ans.claims, 1):
         found: list[str] = []

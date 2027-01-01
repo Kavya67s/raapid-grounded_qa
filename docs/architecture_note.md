@@ -26,15 +26,15 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 ## Grounding and guardrails
 
-**First, code rules** (`app/validation.py`). The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Other rules look for a quote that is negated, only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must quote words that show a MEAT element.
+**First, code rules** (`app/validation.py`). The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code needs a quoted sentence about its own disease. Other rules look for a quote that is negated, only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must quote words that show a MEAT element, though code cannot tell which condition those words belong to.
 
-**Then a second reader** (`app/second_check.py`). Word rules cannot know that "losartan was discontinued" is wrong when the note says "continue". So a separate model call gets each claim with its evidence and says whether it holds. I tested both on 22 claims with real quotes, written to be tricky. The word rules alone caught 4 of 12 wrong claims and the second check caught all 12. It wrongly rejected 1 of 10 correct ones. If it cannot run, the answer is marked and its confidence lowered.
+**Then a second reader** (`app/second_check.py`). Word rules cannot know that "losartan was discontinued" is wrong when the note says "continue". So a separate model call gets each claim with its evidence and says whether it holds. I tested both on 22 claims with real quotes, written to be tricky. The word rules alone caught 4 of 12 wrong claims and kept 9 of 10 correct ones. The second reader (qwen3.8-27b) caught all 12 and kept 9 of 10. I have changed one line of its prompt since that run. If the second reader cannot run, the answer is marked and its confidence lowered. A few rules only guess from shared words. The second reader may overrule those, and the answer is then marked `checks_disagree`.
 
 The second reader is the same model as the first, so they can share a blind spot. The response also carries `rejected_checks`, `confidence`, `missing_information` and `review_reasons`, so a coder can see what happened.
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record. If the note is unclear, the question goes back to the provider.
 
-**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second limit covers every retry and backup model. The service either recovers or says that it could not answer.
+**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model is tried after one failure. The service either recovers or says that it could not answer.
 
 **PHI.** Everything here is synthetic. The service redacts formatted identifiers in questions (SSN, phone, email, date of birth, MRN, Medicare ID) and logs no question or answer text. It does not catch names or addresses, and it does not redact documents. Real charts would need a BAA and zero retention with the model provider, or a private model, plus proper de-identification, encryption and per-patient access control.
 
@@ -47,7 +47,7 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | Ten main questions, prompt v2 | qwen3.8-27b | 10/10 |
 | Ten main questions, prompt v1 | qwen3.8-27b | 10/10 |
 | Five questions written after tuning | gpt-oss-120b | 4/5 |
-| Offline tests | none needed | 189 pass |
+| Offline tests | none needed | 220 pass |
 
 **These numbers looked better than the system was.** When I attacked it on purpose, the word "without" in a claim switched off most checks, and "List every HCC supported for PT-1001" gave a confident wrong answer. Both are fixed and have tests, and they are why the second reader exists. The live runs in the table are from before those fixes. My ten questions were too easy to find these problems, so I would not judge this system by 10/10.
 

@@ -867,3 +867,153 @@ def test_visitor_is_the_address_our_proxy_saw(web, monkeypatch):
 
 def test_pages(web):
     assert web.get("/").status_code == 200 and len(web.get("/documents").json()) == 30
+
+
+# ---- One disease's quote must not carry another disease's code. ----
+
+@pytest.mark.parametrize("lookup,text", [
+    ("I50.22", "Congestive heart failure (I50.22) is supported for submission."),
+    ("J44.9", "COPD (J44.9) is supported for PT-1001."),
+    ("I50.22", "HCC 226 applies to PT-1001."),
+])
+def test_code_needs_a_quote_about_its_own_disease(lookup, text):
+    assert ask_and_reject("Is congestive heart failure supported for PT-1001?", final(text=text),
+                          tool("icd10_lookup", query=lookup))
+
+
+def test_bundled_codes_each_need_evidence():
+    both = {"content": None, "tool_calls": LOOKUP["tool_calls"] + tool("icd10_lookup", query="I50.22")["tool_calls"]}
+    bad = final(text="E11.22 and I50.22 are supported.", refs=("T1", "T2"))
+    assert "code_without_evidence" in ask_and_reject(CKD_Q, bad, both)
+
+
+def test_hung_model_leaves_time_for_the_backup(monkeypatch):
+    monkeypatch.setattr(config, "LLM_FALLBACK_MODELS", ["backup"])
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content)["model"])
+        if seen[-1] != "backup":
+            raise httpx.ReadTimeout("hung")
+        return _http(200, json={"choices": [{"message": {"content": "ok"}}]})
+    client = ChatClient(transport=httpx.MockTransport(handler), sleep=lambda _: pytest.fail("should not wait"))
+    assert client.chat([])[1]["model"] == "backup" and len(seen) == 2
+
+
+def test_running_out_of_time_does_not_rest_the_model():
+    import time
+    client = ChatClient(transport=httpx.MockTransport(lambda _: _http(429, headers={"retry-after": "5"})), sleep=lambda _: None)
+    with pytest.raises(LLMError):
+        client.chat([], deadline=time.monotonic() + 1)
+    assert not client._resting
+
+
+def test_text_without_headings_is_kept():
+    from app.chunking import chunk_document
+    head = "doc_id: n\ntype: clinical_note\npatient_id: PT-1\ntitle: T\n\n"
+    assert [c.text for c in chunk_document(head + "COPD is stable.\nContinue inhaler.")] == ["COPD is stable. Continue inhaler."]
+    assert [c.section for c in chunk_document(head + "Intro text.\n\n## Plan\nRest.")] == ["Note", "Plan"]
+    with pytest.raises(ValueError):
+        chunk_document(head)
+
+
+def test_partial_tool_timeout_is_not_hidden(monkeypatch):
+    real = tools.execute
+    monkeypatch.setattr(tools, "execute", lambda n, a, p=None: {"ok": False, "error": "timeout"} if "N18" in a else real(n, a, p))
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="N18"), LOOKUP, final(refs=("T2",)))).ask(CKD_Q)
+    assert r.confidence == "low" and "tool_failure" in r.review_reasons
+
+
+def test_quote_with_a_less_than_sign():
+    from dataclasses import replace
+    qa = GroundedQA(ScriptedLLM(claim("The eGFR is below 60.", "x#1", "eGFR &lt;60 today, kidney function")))
+    note = replace(load_corpus()[0], chunk_id="x#1", text="eGFR <60 today, kidney function reduced.")
+    qa.store = VectorStore([note])
+    r = qa.ask("What is the eGFR of PT-1001?")
+    assert r.status == "answered" and r.claims[0].citations[0].quote.startswith("eGFR <60")
+
+
+@pytest.mark.parametrize("asked", ["October 5, 2026", "5 Oct 2026", "10/05/2026", "5th October 2026"])
+def test_wrong_coverage_date_in_any_format(asked):
+    wrong = tool("check_eligibility", patient_id="PT-1002", date_of_service="2026-05-10" if "/" not in asked else "2026-09-05")
+    reply = answer(("PT-1002 was covered.", None, None, ["T1"], []))
+    assert "wrong_date" in ask_and_reject(f"Was PT-1002 covered on {asked}?", reply, wrong)
+    assert GroundedQA(ScriptedLLM(ELIG, reply)).ask(f"Was PT-1002 covered on {asked}?").status == "answered"
+
+
+def test_dropped_context_is_flagged(monkeypatch):
+    monkeypatch.setattr(config, "CONTEXT_MAX_WORDS", 60)
+    r = GroundedQA(ScriptedLLM(REFUSED)).ask("List every HCC for PT-1001")
+    assert "some_documents_left_out" in r.review_reasons
+
+
+def test_ipv6_neighbours_share_a_limit(web, monkeypatch):
+    web.use(*[REFUSED] * 9)
+    monkeypatch.setattr(config, "PER_VISITOR_PER_MINUTE", 1)
+    assert [web.ask(DOSE_Q, f"2001:db8:1:1::{i}") for i in (1, 2)] == [200, 429]
+    two = [("x-forwarded-for", "fake"), ("x-forwarded-for", "2001:db8:1:1::3")]
+    assert web.post("/ask", json={"query": DOSE_Q}, headers=two).status_code == 429
+
+
+@pytest.mark.parametrize("secret", ["DOB=03/14/1980", "DOB - 03/14/1980", "MRN: A1234", "mrn number 00123456"])
+def test_more_identifier_formats(secret):
+    assert "REDACTED" in redact(f"Patient with {secret} has COPD")[0]
+
+
+def test_positive_policy_answer_is_not_called_a_no():
+    reply = claim("An unsupported submitted code must be reported within 30 days.", "policy-review#4",
+                  "An unsupported code that was already submitted must be reported for deletion within 30 days")
+    assert GroundedQA(ScriptedLLM(reply)).ask("How soon must deletions be reported?").review_reasons == []
+
+
+@pytest.mark.parametrize("text", ["Pneumonia J18.9 can be coded without waiting for the X-ray.",
+                                  "Pneumonia is supported and the chest X-ray was ordered."])
+def test_extra_words_cannot_hide_possible(text):
+    reply = claim(text, "note-1002#3", "Possible pneumonia, awaiting chest X-ray before starting antibiotics", ["T1"], ["evaluated"])
+    assert "uncertain_diagnosis" in ask_and_reject("Can pneumonia be coded for PT-1002?", reply, PNEUMONIA)
+
+
+@pytest.mark.parametrize("query,text,chunk,quote", [
+    (COPD_Q, "PT-1002 does not have an acute exacerbation of COPD.", "note-1002#3", COPD_QUOTE),
+    ("Is heart failure controlled for PT-1003?", "The note does not document uncontrolled heart failure.", "note-1003#2",
+     "Chronic systolic heart failure, compensated, NYHA class II."),
+    ("Is depression documented for PT-1003?", "Depression is not documented for PT-1003.", "note-1003#3", "Patient reports low mood."),
+    ("Does PT-1001 have type 1 diabetes?", "Type 1 diabetes is not documented; the note says type 2.", "note-1001-a#3", ASSESSED),
+    ("Can a code go out without review?", "No, a code cannot be submitted without review by a certified coder.", "policy-review#1",
+     "Every AI-suggested diagnosis code must be reviewed by a certified coder before it is submitted to a payer."),
+])
+def test_second_reader_settles_guesses(monkeypatch, query, text, chunk, quote):
+    """Rules that only guess may not reject an answer that the second reader accepts."""
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    r = GroundedQA(ScriptedLLM(claim(text, chunk, quote), verdicts(True))).ask(query)
+    assert r.status == "answered" and r.usage.repairs == 0
+
+
+def test_guesses_block_when_the_second_reader_is_down(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    bad = claim("COPD is not supported for PT-1002.", "note-1002#3", COPD_QUOTE)
+    assert GroundedQA(ScriptedLLM(*[bad, LLMError("down")] * 3)).ask(COPD_Q).status == "error"
+    r = GroundedQA(ScriptedLLM(bad, verdicts(True))).ask(COPD_Q)
+    assert r.confidence == "medium" and "checks_disagree" in r.review_reasons
+
+
+def test_exact_rules_block_before_the_second_reader(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    bad = final(text="Congestive heart failure (I50.22) is supported.")
+    assert "code_without_evidence" in ask_and_reject(CKD_Q, bad, HEART)
+
+
+def test_busy_demo_says_so(web, monkeypatch):
+    import threading
+    from app import api
+    monkeypatch.setattr(api, "_slots", threading.BoundedSemaphore(1))
+    with api._slots:
+        assert web.ask(DOSE_Q) == 503
+
+
+def test_service_passes_its_deadline_to_the_client():
+    class Recorder(ScriptedLLM):
+        def chat(self, messages, tools=None, force_tool=None, deadline=None):
+            assert deadline is not None
+            return super().chat(messages)
+    assert GroundedQA(Recorder(REFUSED)).ask(DOSE_Q).status == "insufficient_context"
