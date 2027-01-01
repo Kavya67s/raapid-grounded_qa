@@ -1559,6 +1559,12 @@ def test_prompt_forbids_a_diagnosis_from_a_lab_value():
 
 # ---- Two facts in one sentence ----
 
+def quoting(text, chunk_ids, meat=(), refs=()):
+    """A reply with one claim that quotes several whole chunks."""
+    return {"content": json.dumps({"status": "answered", "confidence": "high", "missing_information": [], "claims": [
+        {"text": text, "citations": [{"chunk_id": i, "quote": whole(i)} for i in chunk_ids], "tool_refs": list(refs), "meat": list(meat)}]})}
+
+
 @pytest.mark.parametrize("patient,text,ids,lookup,rule", [
     ("PT-1001", "Hypertension should not be coded, so I50.22 congestive heart failure is supported for PT-1001.",
      ["note-1001-b#2"], "heart failure", "problem_list_only"),
@@ -1569,21 +1575,21 @@ def test_prompt_forbids_a_diagnosis_from_a_lab_value():
     ("PT-1001", "HCC 38 applies to PT-1001.", ["note-1001-a#3"], "E11", "less_specific_code"),
 ])
 def test_second_fact_in_a_sentence_is_checked_too(patient, text, ids, lookup, rule):
-    claim = {"text": text, "citations": [whole(i) for i in ids], "tool_refs": ["T1"] if lookup else [], "meat": ["treated"]}
-    steps = ([tool("icd10_lookup", query=lookup)] if lookup else []) + [answer(claim)] * 3
+    reply = quoting(text, ids, ["treated"], ["T1"] if lookup else [])
+    steps = ([tool("icd10_lookup", query=lookup)] if lookup else []) + [reply] * 3
     r = GroundedQA(ScriptedLLM(*steps)).ask(f"What is supported for {patient}?")
     assert r.status == "error" and rule in r.rejected_checks
 
 
 def test_saying_what_is_only_on_the_problem_list_is_allowed():
-    claim = {"text": "Chronic kidney disease is supported for PT-1001; congestive heart failure is only on the problem list.",
-             "citations": [whole("note-1001-a#3"), whole("note-1001-b#2")], "tool_refs": [], "meat": ["treated"]}
-    assert GroundedQA(ScriptedLLM(answer(claim))).ask("What is supported for PT-1001?").status == "answered"
+    reply = quoting("Chronic kidney disease is supported for PT-1001; congestive heart failure is only on the problem list.",
+                    ["note-1001-a#3", "note-1001-b#2"], ["treated"])
+    assert GroundedQA(ScriptedLLM(reply)).ask("What is supported for PT-1001?").status == "answered"
 
 
 def test_a_code_without_hcc_does_not_trigger_the_coverage_warning():
-    claim = {"text": "I10 has no HCC.", "citations": [whole("note-1002#3")], "tool_refs": ["T1"], "meat": []}
-    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="I10"), answer(claim))).ask("Does I10 of PT-1002 have an HCC?")
+    reply = quoting("I10 has no HCC.", ["note-1002#3"], refs=["T1"])
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="I10"), reply)).ask("Does I10 of PT-1002 have an HCC?")
     assert not [x for x in r.review_reasons if "coverage" in x]
 
 
