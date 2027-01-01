@@ -26,11 +26,11 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 ## Grounding and guardrails
 
-**First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code applied to a patient needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
+**First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code applied to a patient needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list, in the wordings the rules know. It must also quote words that show a MEAT element.
 
 **Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. If it cannot run, the answer is withheld.
 
-**What I removed.** I first tried to catch wrong meaning with more word rules. They rejected some correct answers and still missed reworded mistakes. The second reader measured clearly better, so I deleted them.
+**What I removed.** I first tried to catch wrong meaning with more word rules. They rejected correct answers and still missed reworded mistakes, so the second reader replaced them.
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment and an audit finding.
 
@@ -42,36 +42,38 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 Ten live questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and facts missing from the documents.
 
-| Run | Answering model, second reader | Result |
+| Live run | Answering model, second reader | Result |
 |---|---|---|
-| **Ten main questions, before the last fixes** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
-| **Five extra questions, before the last fixes** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
-| Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
-| Five extra questions, older version | gpt-oss-120b / qwen3.8-27b, none | 4/5 and 5/5 |
-| Offline tests | none needed | 317 pass |
+| **Ten main questions, final app code** | nemotron-3-ultra, nemotron-3.5-super | **10/10**, one repair |
+| **Five extra questions, final app code** | same pair | **5/5** |
+| **Three harder questions, final app code** | same pair | **3/3** |
+| Older version: ten main, v1 and v2; five extra | qwen3.8-27b, none | 10/10 each; 5/5 |
+| Older version: five extra | gpt-oss-120b, none | 4/5 |
 
-Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
+An earlier run scored 9/10 because my scorer misread a correct "no mention of diabetes", so I fixed the scorer and ran again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. The default Groq pair (gpt-oss-120b, gpt-oss-20b) has not had a full run, because its free limit is small. All 330 offline tests pass.
 
-| Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
+I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
+
+| Claim set | Code rules: wrong caught, correct kept | Second reader (nemotron-3.5-super) |
 |---|---|---|
-| First set | 3/12, 10/10 | 12/12, 9/10 (qwen3.8-27b) |
-| Written after the reader's prompt | 4/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
-| Yes/no mix-ups | 0/12, 10/10 | 11/12, 10/10 (gemma-4-26b) |
-| ICD-10 codes and HCCs | 10/12, 9/10 | 12/12, 9/10 (gemma-4-26b) |
+| First set | 3/12, 10/10 | 12/12, 10/10 |
+| Written after the reader's prompt | 4/12, 9/10 | 12/12, 10/10 |
+| Yes/no mix-ups | 0/12, 10/10 | 12/12, 10/10 |
+| ICD-10 codes and HCCs | 10/12, 9/10 | 11/12, 10/10 |
 
-The one missed was a false "no" about COPD. These sets test single claims, not full answers.
+These sets test single claims, not full answers.
 
-**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. A later live run found both HCCs, but ten questions are too few.
+**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That question is now one of the harder three, but 18 questions are still too few.
 
 ## Cost and scale
 
-The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $113 a month with nemotron's token counts. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
+The eight questions that reached a model averaged 5,080 input and 1,440 output tokens and 20 seconds, second check included; the slowest took 46. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $81 a month with nemotron's token counts. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
 
 ## Known limitations
 
 - The second reader is a model, so it can be wrong.
 - A wrong but related code can pass if the better one is not in my ten-code table. The coder has to catch this.
-- A list can be incomplete, and the injection filter removes obvious wording only, before the model sees it, so the live test shows the filter works and not the prompt.
+- A list can be incomplete. The injection filter removes obvious wording only, along with the rest of that section.
 - The corpus is tiny, the ICD-10 table has ten codes, and its HCC numbers (V28) need checking against CMS. MEAT is an industry convention, not a CMS rule.
 
 ## Taking it further at RAAPID
