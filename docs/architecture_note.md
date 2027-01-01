@@ -45,12 +45,12 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | Run | Answering model, second reader | Result |
 |---|---|---|
 | **Ten main questions, this version** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
-| **Five extra questions, this version** | nemotron-3-ultra, intellect-4 | **5/5**, two asked again after a rate limit |
+| **Five extra questions, this version** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
 | Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 | Five extra questions, older version | gpt-oss-120b, none | 4/5 |
 | Offline tests | none needed | 265 pass |
 
-The models differ because each free plan has a small daily limit. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
+Models differ because free plans have small daily limits. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
 | Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
 |---|---|---|
@@ -74,8 +74,7 @@ The eight questions that reached a model averaged 4,290 input and 3,312 output t
 - A list can be incomplete. In one live test that I did not save, "every HCC" left out the kidney stage code.
 - The injection filter catches obvious wording only. A polite one can still reach the model.
 - The corpus is tiny, the ICD-10 table has ten codes, and its HCC numbers (V28) need checking against CMS. MEAT is an industry convention, not a CMS rule.
-- There is no login, and each request covers one patient.
 
 ## Taking it further at RAAPID
 
-First I need about 200 de-identified charts labelled by coders, with an agreed limit on unsupported codes. I would use them to measure both models properly. After that: embeddings with per-patient access control, the current CMS-HCC tables with their hierarchies, and a review screen where each coder decision becomes new test data.
+First I need about 200 de-identified charts labelled by coders, with an agreed limit on unsupported codes. After that: embeddings with per-patient access control, the current CMS-HCC tables with their hierarchies, and a review screen where each coder decision becomes new test data.
