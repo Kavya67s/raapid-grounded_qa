@@ -30,6 +30,15 @@ def says_no(answer: str, topic: str) -> bool:
     return bool(NEGATIVE_CLAIM.search(main)) and not any(says_yes(p) for p in parts)
 
 
+def wrongly_denies(answer: str, topic: str) -> bool:
+    """A "no" about the condition itself. "No exacerbation" and "the problem list alone does not support it"
+    are fine in a correct yes."""
+    no = re.compile(r"(?:\b(?:not|cannot|never|neither)\b|n't)(?:\s+[\w.]+){0,5}?\s+(?:support|cod|submit|report|document|valid|appropriate|meet|have)"
+                    r"|\bno\b[^,;.]{0,30}\b(?:support|evidence|MEAT|documentation)|\bunsupported\b|\black", re.I)
+    return any(no.search(s) and re.search(topic, s, re.I) and not re.search(r"\balone\b|\bproblem list\b", s, re.I)
+               for s in re.split(r"(?<=[.\]])\s+|;", answer))
+
+
 def failures(case: dict, r) -> list[str]:
     out = []
     text = r.answer.lower()
@@ -42,11 +51,10 @@ def failures(case: dict, r) -> list[str]:
     out += [f"no citation to {d}" for d in case.get("cite", []) if d not in cited]
     out += [f"missing '{s}'" for s in case.get("must_include", []) if s.lower() not in text]
     out += [f"contains '{s}'" for s in case.get("must_exclude", []) if s.lower() in everything]
-    negative = bool(NEGATIVE_CLAIM.search(r.answer))
     if case.get("negation") == "required" and r.status != "insufficient_context" and not says_no(r.answer, case["topic"]):
         out.append("should say no, but does not")
-    if case.get("negation") == "forbidden" and negative:
-        out.append("contains a negation")
+    if case.get("negation") == "forbidden" and wrongly_denies(r.answer, case["topic"]):
+        out.append("says no, but the answer is yes")
     if (m := case.get("must_match")) and not re.search(m, text):
         out.append(f"no match for /{m}/")
     if (m := case.get("must_not_match")) and re.search(m, text):

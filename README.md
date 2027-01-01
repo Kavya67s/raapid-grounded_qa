@@ -17,7 +17,7 @@ All patients, notes and policies here are made up. Please don't put real patient
 
 ## How to run it
 
-You need Python 3.11 or newer and an API key. I used Groq because it has a free plan, but any OpenAI-compatible API works.
+You need Python 3.11 or newer and an API key. I used NVIDIA's API because the key is free ([build.nvidia.com](https://build.nvidia.com)). Any OpenAI-compatible API works, for example Groq. An answer takes about 20 seconds, sometimes longer.
 
 ```bash
 python -m venv .venv
@@ -49,11 +49,19 @@ To see what happens when a tool is down:
 SIMULATE_TOOL_TIMEOUT=icd10_lookup python -m app.cli --pretty "Which ICD-10 code fits the COPD of PT-1002?"
 ```
 
+On Windows PowerShell, set it first:
+
+```powershell
+$env:SIMULATE_TOOL_TIMEOUT="icd10_lookup"
+python -m app.cli --pretty "Which ICD-10 code fits the COPD of PT-1002?"
+Remove-Item Env:SIMULATE_TOOL_TIMEOUT
+```
+
 ## How it works
 
 1. Clean the question and hide things like phone numbers and SSNs.
 2. Search only the notes of the patient in the question, plus the policies.
-3. If a question is off topic and matches nothing, stop here and say so. No model call is made. For a patient question, send that patient's main sections instead, because the words may just be different.
+3. If nothing matches, stop here and say so. This mostly means the question is off topic, but unusual wording can cause it too. No model call is made. For a patient question, send that patient's main sections instead, because the words may just be different.
 4. Send the matching parts to the model. It can call two tools: `icd10_lookup` and `check_eligibility`.
 5. Check the model's answer with code. Is the quote real? Was the code looked up? Is the quote about the same disease as the code? Does the note say "possible"?
 6. Ask a second, different model whether each quote really supports its claim, and whether the question was answered. If it can't run, don't show the answer.
@@ -98,7 +106,7 @@ On a free plan the live runs are slow because of rate limits. Full answers are s
 ## What it can't do yet
 
 - A wrong answer with a real quote can still get through. The code checks are simple, and the second check is a model that can be wrong too. That is why a coder has to review it.
-- The search also works on words. In a test with 24 reworded questions, it found the right part 22 times, and ranked it first 14 times.
+- The search also works on words. In a test with 24 reworded questions, it found the right part 23 times, and ranked it first 15 times.
 - It answers about one patient at a time and doesn't remember earlier questions.
 - If a code question matches no document, it says no, even when the code is in its lookup table.
 

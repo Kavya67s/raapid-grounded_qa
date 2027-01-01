@@ -51,7 +51,7 @@ class ChatClient:
         backups. Never uses `avoid`, so that a model cannot check its own answer."""
         if not config.LLM_API_KEY:
             raise SetupError("LLM_API_KEY is not set. Copy .env.example to .env and add your key.")
-        body: dict = {"messages": messages, "temperature": 0}
+        body: dict = {"messages": messages, "temperature": 0, "max_tokens": config.MAX_OUTPUT_TOKENS}
         if tools:
             body["tools"] = tools
         if force_tool:

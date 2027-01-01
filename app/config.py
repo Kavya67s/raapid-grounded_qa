@@ -16,13 +16,13 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
-LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
-LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
 # Tried in order when the main model is rate limited or down. Comma separated, may be empty.
-LLM_FALLBACK_MODELS = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",") if m.strip()]
+LLM_FALLBACK_MODELS = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "").split(",") if m.strip()]
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 # USD per million tokens, used only for the cost estimate in each response.
-# Defaults: gpt-oss-120b, the higher of the two prices I found; confirm before budgeting. Tokens of a backup
+# The NVIDIA key is free, so these are the prices of gpt-oss-120b on Groq, the higher of two I found. Tokens of a backup
 # model or the second reader are counted at the same price.
 PRICE_IN = float(os.getenv("PRICE_IN", "0.33"))
 PRICE_OUT = float(os.getenv("PRICE_OUT", "0.71"))
@@ -30,7 +30,7 @@ PRICE_OUT = float(os.getenv("PRICE_OUT", "0.71"))
 # A second model call that reads each claim against its evidence. Set SECOND_CHECK=0 to turn it off.
 SECOND_CHECK = os.getenv("SECOND_CHECK", "1") == "1"
 # A different model than the one that answers, so that they are less likely to share a blind spot.
-SECOND_CHECK_MODEL = os.getenv("SECOND_CHECK_MODEL", "openai/gpt-oss-20b")
+SECOND_CHECK_MODEL = os.getenv("SECOND_CHECK_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
 
 CHUNK_MAX_WORDS = 90
 CHUNK_OVERLAP_SENTENCES = 1
@@ -45,9 +45,10 @@ MAX_TOOL_ROUNDS = 4
 MAX_TOOLS_PER_TURN = 6
 MAX_REPAIRS = 2
 TOOL_TIMEOUT_S = 2.0
-LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "30"))
+LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "75"))
 REQUEST_DEADLINE_S = 150.0    # generous, because free tiers make us wait
 LLM_MAX_RETRIES = 5
+MAX_OUTPUT_TOKENS = 8000      # a reasoning model can think for very long; an answer that is cut off is repaired
 MAX_RETRY_WAIT_S = 45.0       # a longer wait means the quota is gone, so do not sit through it
 
 # Public demo limits, so that visitors cannot use up the model quota.

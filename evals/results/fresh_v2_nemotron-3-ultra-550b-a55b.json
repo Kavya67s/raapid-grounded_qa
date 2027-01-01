@@ -1,5 +1,5 @@
 {
-  "commit": "99e592e",
+  "commit": "b137c6b + local changes",
   "model": "nvidia/nemotron-3-ultra-550b-a55b",
   "second_reader": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "passed": 5,
@@ -11,7 +11,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "ff8f93b52a89",
+        "request_id": "68215d3a63f9",
         "status": "answered",
         "answer": "If a coder's audit accuracy falls below 95 percent, the audit sample rises to 20 percent. [policy-review#2]",
         "claims": [
@@ -45,11 +45,11 @@
         "usage": {
           "llm_calls": 2,
           "input_tokens": 2714,
-          "output_tokens": 510,
+          "output_tokens": 602,
           "repairs": 0,
-          "latency_ms": 8983,
+          "latency_ms": 6032,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.001258
+          "estimated_cost_usd": 0.001323
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -60,35 +60,29 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "91b0019ebc16",
+        "request_id": "abe406bd2262",
         "status": "answered",
-        "answer": "COPD is supported for PT-1002 based on the pulmonary clinic visit note. [note-1002#1][note-1002#3][note-1002#2] The ICD-10-CM code for COPD is J44.9 (Chronic obstructive pulmonary disease, unspecified). [T1]",
+        "answer": "COPD is supported for PT-1002 because the note documents the condition and shows treatment with tiotropium and albuterol. [note-1002#1][note-1002#3] The ICD-10-CM code for chronic obstructive pulmonary disease, unspecified is J44.9. [T1]",
         "claims": [
           {
-            "text": "COPD is supported for PT-1002 based on the pulmonary clinic visit note.",
+            "text": "COPD is supported for PT-1002 because the note documents the condition and shows treatment with tiotropium and albuterol.",
             "citations": [
               {
                 "chunk_id": "note-1002#1",
-                "quote": "Patient with chronic obstructive pulmonary disease presents with two days of cough."
+                "quote": "Patient with chronic obstructive pulmonary disease presents with two days of cough. Former smoker, quit in 2019. Uses tiotropium daily."
               },
               {
                 "chunk_id": "note-1002#3",
                 "quote": "COPD, stable on current inhaler, no exacerbation today. Continue tiotropium and renew albuterol rescue inhaler."
-              },
-              {
-                "chunk_id": "note-1002#2",
-                "quote": "Spirometry shows FEV1 of 58 percent predicted."
               }
             ],
             "tool_refs": [],
             "meat": [
-              "assessed",
-              "treated",
-              "monitored"
+              "treated"
             ]
           },
           {
-            "text": "The ICD-10-CM code for COPD is J44.9 (Chronic obstructive pulmonary disease, unspecified).",
+            "text": "The ICD-10-CM code for chronic obstructive pulmonary disease, unspecified is J44.9.",
             "citations": [],
             "tool_refs": [
               "T1"
@@ -199,12 +193,12 @@
         ],
         "usage": {
           "llm_calls": 3,
-          "input_tokens": 6447,
-          "output_tokens": 1462,
+          "input_tokens": 6380,
+          "output_tokens": 1876,
           "repairs": 0,
-          "latency_ms": 18776,
+          "latency_ms": 22301,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.003166
+          "estimated_cost_usd": 0.003437
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -215,7 +209,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "217b5af71b00",
+        "request_id": "85da1307f304",
         "status": "answered",
         "answer": "PT-1002 is a former smoker who quit in 2019. [note-1002#1]",
         "claims": [
@@ -282,11 +276,11 @@
         "usage": {
           "llm_calls": 2,
           "input_tokens": 3299,
-          "output_tokens": 596,
+          "output_tokens": 781,
           "repairs": 0,
-          "latency_ms": 6201,
+          "latency_ms": 9279,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.001512
+          "estimated_cost_usd": 0.001643
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -297,7 +291,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "c45d20502780",
+        "request_id": "32e0ffff11f4",
         "status": "answered",
         "answer": "The HbA1c for PT-1001 is 7.9 percent. [note-1001-a#2]",
         "claims": [
@@ -357,11 +351,11 @@
         "usage": {
           "llm_calls": 2,
           "input_tokens": 3551,
-          "output_tokens": 698,
+          "output_tokens": 767,
           "repairs": 0,
-          "latency_ms": 9020,
+          "latency_ms": 11101,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.001667
+          "estimated_cost_usd": 0.001716
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -372,27 +366,25 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "3454b7a0e9d1",
+        "request_id": "a0fcfa00c16d",
         "status": "answered",
-        "answer": "Depression cannot be coded for PT-1003 based on the cardiology visit note. [note-1003#3][policy-meat#3][policy-meat#1]",
+        "answer": "Depression cannot be coded for PT-1003 based on this encounter because the note does not show any MEAT element for depression. [policy-meat#1][note-1003#3][T1]",
         "claims": [
           {
-            "text": "Depression cannot be coded for PT-1003 based on the cardiology visit note.",
+            "text": "Depression cannot be coded for PT-1003 based on this encounter because the note does not show any MEAT element for depression.",
             "citations": [
-              {
-                "chunk_id": "note-1003#3",
-                "quote": "Patient reports low mood. PHQ-9 was not completed today. Patient asked to discuss with the primary care provider."
-              },
-              {
-                "chunk_id": "policy-meat#3",
-                "quote": "In the outpatient setting, diagnoses described as possible, probable, suspected or rule-out must not be coded. Code the documented signs or symptoms instead."
-              },
               {
                 "chunk_id": "policy-meat#1",
                 "quote": "A diagnosis may be submitted for risk adjustment only when the note from a face-to-face encounter shows at least one MEAT element for that condition: Monitored, Evaluated, Assessed or Treated."
+              },
+              {
+                "chunk_id": "note-1003#3",
+                "quote": "Patient reports low mood. PHQ-9 was not completed today. Patient asked to discuss with the primary care provider."
               }
             ],
-            "tool_refs": [],
+            "tool_refs": [
+              "T1"
+            ],
             "meat": []
           }
         ],
@@ -404,7 +396,26 @@
           "patient_answer_needs_certified_coder"
         ],
         "rejected_checks": [],
-        "tool_calls": [],
+        "tool_calls": [
+          {
+            "ref": "T1",
+            "name": "icd10_lookup",
+            "arguments": "{\"query\": \"depression\"}",
+            "ok": true,
+            "output": {
+              "ok": true,
+              "result": {
+                "matches": [
+                  {
+                    "code": "F32.A",
+                    "description": "Depression, unspecified",
+                    "mock_hcc": null
+                  }
+                ]
+              }
+            }
+          }
+        ],
         "retrieved": [
           {
             "chunk_id": "policy-diabetes-ckd#1",
@@ -462,13 +473,13 @@
           }
         ],
         "usage": {
-          "llm_calls": 2,
-          "input_tokens": 3722,
-          "output_tokens": 1270,
+          "llm_calls": 3,
+          "input_tokens": 5953,
+          "output_tokens": 1704,
           "repairs": 0,
-          "latency_ms": 18916,
+          "latency_ms": 19286,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.00213
+          "estimated_cost_usd": 0.003174
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"

@@ -51,8 +51,8 @@ notes visit date applies apply problem problems list every each anything everyth
 # A policy question with one of these is on topic even when its other words match badly.
 DOMAIN_TERMS = set(tokenize("code codes coding visit visits submit submitted claim insurer hcc icd icd10 coder coders diagnosis diagnoses payer audit encounter telehealth meat radv bill billing probable suspected"))
 # Everyday words for what the policies call something else.
-OTHER_WORDS = {"telehealth audio": r"\b(?:tele)?phone\b|\bcalls?\b", "telehealth video": r"\bzoom\b|\bonline\b|\bvirtual\b",
-               "deletion discovery unsupported": r"\b(?:delete|remove|withdraw|undo|mistake|wrong|bad)\b"}
+OTHER_WORDS = {"telehealth audio": r"\b(?:tele)?phone\b(?! number)|\bcalls?\b", "telehealth video": r"\bzoom\b|\bonline\b|\bvirtual\b",
+               "deletion discovery unsupported": r"\b(?:delete|remove|withdraw|undo|mistake|wrong)\b"}
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 

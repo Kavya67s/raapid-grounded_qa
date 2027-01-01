@@ -1321,7 +1321,7 @@ def test_defaults_are_safe():
     code = ("from app import config as c; print(c.SECOND_CHECK, c.MAX_REPAIRS, len(c.LLM_FALLBACK_MODELS), "
             "c.SECOND_CHECK_MODEL != c.LLM_MODEL)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=config.ROOT).stdout
-    assert out.split() == ["True", "2", "2", "True"]
+    assert out.split() == ["True", "2", "0", "True"]
 
 
 def test_page_never_inserts_html():
@@ -1680,3 +1680,31 @@ def test_forced_tool_reaches_the_provider(monkeypatch):
         return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "usage": {}})
     ChatClient(transport=httpx.MockTransport(reply)).chat([{"role": "user", "content": "hi"}], tools=[{"type": "function"}], force_tool="submit_answer")
     assert sent[0]["tool_choice"] == {"type": "function", "function": {"name": "submit_answer"}}
+
+
+def test_code_that_is_denied_and_then_claimed_is_still_checked():
+    from app.validation import turned_down
+    assert turned_down("E11.22 is supported rather than E11.9.") == {"E11.9"}
+    assert turned_down("E11.9 is not correct usually, but E11.9 is supported for PT-1001.") == set()
+
+
+@pytest.mark.parametrize("item,bad", [("Dose: 94 mg daily.", True), ("Recommended dose is 94 mg daily.", True),
+                                      ("Whether 94 mg daily is right.", False), ("The dose is not documented.", False)])
+def test_missing_information_gives_no_dose(item, bad):
+    from app.validation import states_a_fact
+    assert states_a_fact(item, {}) is bad
+
+
+def test_other_uses_of_everyday_words_do_not_find_a_policy_by_synonym():
+    hits = VectorStore(load_corpus()).search("What is the phone number to submit a coding ticket?", None)
+    assert "policy-review#3" not in {h.chunk.chunk_id for h in hits if h.score >= config.MIN_SCORE}
+
+
+@pytest.mark.parametrize("answer_text,denies", [
+    ("COPD is supported because it is stable with no exacerbation. The code is J44.9.", False),
+    ("COPD is supported. The problem list alone does not support COPD.", False),
+    ("COPD is not supported for PT-1002. The code is J44.9.", True), ("J44.9 cannot be coded.", True),
+    ("There is no MEAT evidence for COPD.", True), ("COPD lacks support.", True), ("The note does not document COPD.", True)])
+def test_scorer_knows_a_real_denial(answer_text, denies):
+    from evals.run_eval import wrongly_denies
+    assert wrongly_denies(answer_text, "COPD|J44") is denies

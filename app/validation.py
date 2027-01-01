@@ -279,10 +279,12 @@ def description_words(code: str) -> set[str]:
 
 
 def turned_down(text: str) -> set[str]:
-    """Codes the sentence says no to: "rather than E11.9", "E11.9 is not correct"."""
+    """Codes the sentence only says no to: "rather than E11.9", "E11.9 is not correct"."""
     code = r"([A-TV-Z]\d[0-9A-Z](?:\.\w{1,4})?)\b"
-    return {c.upper() for c in re.findall(rf"\b(?:rather than|instead of|not) {code}", text, re.I) + re.findall(
-        rf"\b{code} (?:is|was|would be) (?:not|in)\s?(?:the )?(?:correct|right|appropriate|accurate|best|specific enough)\b", text, re.I)}
+    no = re.compile(rf"\b(?:rather than|instead of|not) {code}|\b{code} (?:is|was|would be) (?:not|in)\s?(?:the )?"
+                    r"(?:correct|right|appropriate|accurate|best|specific enough)\b", re.I)
+    said_no = {(a or b).upper() for a, b in no.findall(text)}
+    return said_no - find_codes(no.sub(" ", text))   # "E11.9 is not correct, but E11.9 is supported" still says it
 
 
 def less_specific_codes(f: Facts) -> list[str]:
@@ -366,6 +368,8 @@ def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
     """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
     if re.match(r"\W*(?:start|stop|take|give|prescribe|increase|reduce|continue|consider|try)\b(?! (?:of|date|time)\b)", item, re.I):
         return True   # advice
+    if re.search(r"\d ?(?:mg|mcg|ml|units?|puffs?)\b", item, re.I) and not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item):
+        return True   # a dose
     if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I) or says_yes(item):
         return not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item)
     topic = set(tokenize(PATIENT_RE.sub(" ", item))) - TASK_TERMS - CHART_TERMS - {"no", "not"}
