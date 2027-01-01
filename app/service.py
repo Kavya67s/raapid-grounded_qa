@@ -14,7 +14,7 @@ from .phi import redact
 from .retrieval import Hit, VectorStore
 from .schema import Claim, ServiceResponse, Source, ToolCall, Usage, answer_schema
 from .text import clean, patient_ids
-from .validation import GUESSES, check_grounding, find_codes, parse, rule_names
+from .validation import check_grounding, find_codes, parse, rule_names
 from .wording import NEGATION, SUPPORT
 
 log = logging.getLogger("grounded_qa")
@@ -99,6 +99,8 @@ class GroundedQA:
             if not claims:
                 answer = ("The language model did not respond, so there is no answer to show. Please try again later."
                           if "model_unavailable" in reasons else
+                          "I had a draft answer but could not double-check it, so I am not showing it. Please try again later."
+                          if "second_check_unavailable" in reasons else
                           "I could not produce an answer that passed the checks." if status == "error"
                           else "I could not answer this from the documents I was given.")
             response = ServiceResponse(
@@ -147,7 +149,7 @@ class GroundedQA:
             return finish("error", missing=[str(exc)])
         except LLMError as exc:
             log.warning("llm failure: %s", _safe(exc))
-            reasons.append("model_unavailable")
+            reasons.append("second_check_unavailable" if checked[-1] == "unavailable" else "model_unavailable")
             return finish("error", missing=["The language model was unavailable. Try again later."])
         except Exception as exc:  # last resort: a reviewer gets an error response, not a crash
             log.error("unexpected failure: %s", type(exc).__name__)
@@ -171,13 +173,6 @@ class GroundedQA:
         if timed_out or {c.name for c in calls if not c.ok} - {c.name for c in calls if c.ok}:
             confidence = "low"
             reasons.append("tool_failure")
-        if checked[-1] == "overruled":
-            checked.append("passed")
-            confidence = "medium" if confidence == "high" else confidence
-            reasons.append("checks_disagree")
-        if checked[-1] == "unavailable":
-            confidence = "medium" if confidence == "high" else confidence
-            reasons.append("second_check_unavailable")
         if status == "insufficient_context":
             confidence = "low"
             reasons.append("answer_not_supported_by_documents")
@@ -236,13 +231,16 @@ class GroundedQA:
         items = [{"claim": c.text, "meat": c.meat, "evidence": second_check.evidence_for(c, chunks, calls)} for _, c in todo]
         background = [{"document": c.title, "text": c.text} for c in chunks.values()
                       if c.doc_type == "clinical_note" and c.section.lower().startswith("assessment")]
-        usage.llm_calls += 1
-        try:
-            wrong, used = second_check.review(self.client, items, background, deadline)
-        except LLMError as exc:
-            log.warning("second check failed: %s", _safe(exc))
-            checked.append("unavailable")
-            return []
+        for last_try in (False, True):
+            usage.llm_calls += 1
+            try:
+                wrong, used = second_check.review(self.client, items, background, deadline)
+                break
+            except LLMError as exc:
+                log.warning("second check failed: %s", _safe(exc))
+                if last_try or not isinstance(exc, BadGeneration):   # unusable verdicts are worth one more try
+                    checked.append("unavailable")
+                    raise
         self._count(usage, used)
         checked.append("rejected" if wrong else "passed")
         return [f"[evidence_does_not_support] Claim {todo[i - 1][0]}: a second reader says: {reason}"
@@ -298,15 +296,8 @@ class GroundedQA:
             answer, problems = (None, [rejected]) if rejected else parse(raw)
             if answer:
                 problems = check_grounding(answer, chunks, calls, patient, query)
-            guesses = [p for p in problems if rule_names([p])[0] in GUESSES]
-            if answer and answer.claims and len(guesses) == len(problems) and config.SECOND_CHECK:
+            if answer and answer.claims and not problems and config.SECOND_CHECK:
                 problems = self._second_check(answer.claims, chunks, calls, usage, checked, deadline)
-                if checked[-1] in ("unavailable", "not_run"):
-                    problems = guesses            # no second opinion, so the guesses decide
-                    if "evidence_does_not_support" in rejected_rules:
-                        problems = problems + ["[evidence_does_not_support] an earlier version was rejected, and this one could not be checked."]
-                elif guesses and not problems:
-                    checked.append("overruled")   # accepted, but tell the reviewer
             rejected_rules += rule_names(problems)
             if not problems or usage.repairs >= config.MAX_REPAIRS:
                 return answer, problems

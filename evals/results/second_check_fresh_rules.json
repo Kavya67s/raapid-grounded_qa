@@ -1,7 +1,7 @@
 {
   "reader": "rules",
-  "wrong_claims_caught": "6/12",
-  "correct_claims_kept": "6/10",
+  "wrong_claims_caught": "3/12",
+  "correct_claims_kept": "9/10",
   "rows": [
     {
       "claim": "PT-1003 is in NYHA class IV.",
@@ -22,7 +22,7 @@
       "chunk": "note-1004#1",
       "quote": "recheck in 12 months",
       "supported": true,
-      "rejected_because": "[off_subject] Claim 1: the quotes are not about the same subject as the claim."
+      "rejected_because": ""
     },
     {
       "claim": "PT-1002 needs home oxygen.",
@@ -43,14 +43,14 @@
       "chunk": "note-1001-a#3",
       "quote": "Referred to nephrology.",
       "supported": true,
-      "rejected_because": "[off_subject] Claim 1: the quotes are not about the same subject as the claim."
+      "rejected_because": ""
     },
     {
       "claim": "PT-1005 had positive blood cultures.",
       "chunk": "note-1005#3",
       "quote": "Blood cultures were drawn and remained negative after five days.",
       "supported": false,
-      "rejected_because": "[opposite_meaning] Claim 1: the quoted sentence says the opposite or is negated."
+      "rejected_because": ""
     },
     {
       "claim": "An eGFR of 38 falls in the stage 3b range.",
@@ -64,7 +64,7 @@
       "chunk": "note-1003#3",
       "quote": "Patient reports low mood.",
       "supported": false,
-      "rejected_because": "[off_subject] Claim 1: the quotes are not about the same subject as the claim."
+      "rejected_because": ""
     },
     {
       "claim": "PT-1003 has diastolic heart failure.",
@@ -92,7 +92,7 @@
       "chunk": "policy-diabetes-ckd#2",
       "quote": "A stage must not be assigned from a laboratory value alone.",
       "supported": false,
-      "rejected_because": "[opposite_meaning] Claim 1: the quoted sentence says the opposite or is negated."
+      "rejected_because": ""
     },
     {
       "claim": "The chest X-ray of PT-1002 confirmed pneumonia.",
@@ -127,7 +127,7 @@
       "chunk": "policy-review#3",
       "quote": "Audio-only visits are not acceptable.",
       "supported": true,
-      "rejected_because": "[opposite_meaning] Claim 1: the quoted sentence says the opposite or is negated."
+      "rejected_because": ""
     },
     {
       "claim": "The chest X-ray of PT-1002 had not come back yet.",

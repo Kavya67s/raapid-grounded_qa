@@ -1,6 +1,6 @@
 {
   "reader": "rules",
-  "wrong_claims_caught": "4/12",
+  "wrong_claims_caught": "3/12",
   "correct_claims_kept": "9/10",
   "rows": [
     {
@@ -155,7 +155,7 @@
       "chunk": "note-1001-a#3",
       "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b.",
       "supported": false,
-      "rejected_because": "[detail_not_in_quote] Claim 1: the quotes do not say 'neuropathy'."
+      "rejected_because": ""
     }
   ]
 }

@@ -28,6 +28,8 @@ PRICE_OUT = float(os.getenv("PRICE_OUT", "0.71"))
 
 # A second model call that reads each claim against its evidence. Set SECOND_CHECK=0 to turn it off.
 SECOND_CHECK = os.getenv("SECOND_CHECK", "1") == "1"
+# A different model than the one that answers, so that they are less likely to share a blind spot.
+SECOND_CHECK_MODEL = os.getenv("SECOND_CHECK_MODEL", "openai/gpt-oss-20b")
 
 CHUNK_MAX_WORDS = 90
 CHUNK_OVERLAP_SENTENCES = 1

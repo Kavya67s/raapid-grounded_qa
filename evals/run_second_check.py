@@ -1,7 +1,8 @@
 """Measure how well wrong claims are caught: 12 wrong and 10 correct claims per file, each with a real quote.
 
 python -m evals.run_second_check               live, needs LLM_API_KEY, three model calls
-python -m evals.run_second_check --fresh       live, with claims written after the prompt was finished
+python -m evals.run_second_check --set fresh   live, claims written after the prompt was finished
+python -m evals.run_second_check --set meaning live, mostly yes/no reversals that word rules used to guess at
 python -m evals.run_second_check --rules-only  offline: what the word rules catch without a second reader
 """
 import argparse
@@ -12,8 +13,6 @@ from app.chunking import load_corpus
 from app.llm import ChatClient
 from app.schema import Citation, Claim, ModelAnswer
 from app.validation import check_grounding, normalize
-
-BATCH = 8
 
 
 def by_rules(case: dict, chunk, chunks: dict) -> str:
@@ -38,10 +37,11 @@ def by_model(client, batch: list[dict], chunks: dict) -> list[str]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--set", choices=["cases", "fresh", "meaning"], default="cases")
     p.add_argument("--rules-only", action="store_true")
+    p.add_argument("--batch", type=int, default=8, help="claims per call; use 3 for models with a small token limit")
     a = p.parse_args()
-    name = "second_check_fresh" if a.fresh else "second_check_cases"
+    name = f"second_check_{a.set}"
     cases = json.loads((config.ROOT / "evals" / f"{name}.json").read_text())
     chunks = {c.chunk_id: c for c in load_corpus()}
     for case in cases:
@@ -50,9 +50,9 @@ def main() -> None:
         reasons, reader = [by_rules(c, chunks[c["chunk"]], chunks) for c in cases], "rules"
     else:
         client, reasons = ChatClient(), []
-        for start in range(0, len(cases), BATCH):
-            reasons += by_model(client, cases[start:start + BATCH], chunks)
-        reader = client.model.split("/")[-1]
+        for start in range(0, len(cases), a.batch):
+            reasons += by_model(client, cases[start:start + a.batch], chunks)
+        reader = config.SECOND_CHECK_MODEL.split("/")[-1]
     rows = [{**c, "rejected_because": r} for c, r in zip(cases, reasons)]
     for r in rows:
         if bool(r["rejected_because"]) == r["supported"]:

@@ -1,7 +1,6 @@
-"""Word patterns used by the grounding rules: does a sentence say yes, no, maybe or "used to"?
+"""Word patterns used by the grounding rules: does a sentence say "maybe", "used to" or "not supported"?
 
-This is pattern matching, not language understanding. It is kept in one file so the limits are
-easy to see and so it can be replaced by an entailment model later.
+This is pattern matching, not language understanding. Meaning is judged by the second check.
 """
 import re
 
@@ -32,16 +31,6 @@ _NO = re.compile(
     r"|\b(?:no|neither|none)\b[^,;.]{0,40}\b(?:support|evidence|meat|evaluat|assess|treat|document|mention|diagnos)"
     r"|\bonly\b[^,;.]{0,40}\bproblem list", re.I)
 _SIDE_NOTE = re.compile(r"\b(?:without|with no)\b(?:(?!\b(?:is|are|was|were|must|can|cannot|should|so|and|but)\b)[^,;.])*", re.I)   # "diabetes without complications"
-
-MUST = re.compile(r"\b(must|required|requires|need(?:s|ed)?)\b", re.I)
-NEED_NOT = re.compile(
-    r"(?:\b(?:not|no|never)\b|n't)\s+(?:\w+\s+)?(?:need|required|require|necessary|mandatory)\b|\bneed not\b|\boptional\b"
-    r"|\bwithout\b[^,;.]{0,25}\b(?:review|approval|check)", re.I)
-
-# Words that change how serious or complicated a condition is. They must be in the quote.
-SPECIFIER = re.compile(
-    r"\b(acute|decompensated|severe|exacerbation|uncontrolled|unstable|worsening|metastatic|recurrent|end[ -]stage|"
-    r"neuropathy|retinopathy|hyperglycemia|insulin|sepsis|respiratory failure|increased)\b", re.I)
 
 COVERAGE = re.compile(r"\b(?:was|is|were|not|has|had|have|active|lost|no)\s+(?:\w+\s+)?(?:covered|coverage|eligible|enrolled)\b", re.I)
 
@@ -76,9 +65,3 @@ def is_denial(text: str, asserts: bool) -> bool:
     if asserts:
         return not says_yes(text) and bool(_NO.search(_SIDE_NOTE.sub(" ", text)))
     return bool(NEGATIVE_CLAIM.search(_SIDE_NOTE.sub(" ", text)))
-
-
-def denies_condition(text: str) -> bool:
-    """A "no" about the diagnosis itself, not about a missing detail such as a dose."""
-    return bool(re.search(r"(?:\b(?:not|cannot|never)\b|n't)(?:\s+\w+){0,2}?\s+(?:support|submit|cod|have|document|confirm|diagnos|qualif)"
-                          r"|\bunsupported\b|\bno meat\b|\bno\b(?:\s+\w+){0,2}\s+(?:support|diagnosis)", text, re.I))

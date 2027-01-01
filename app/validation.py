@@ -19,15 +19,12 @@ from .retrieval import CHART_TERMS, ISO_DATE, TASK_TERMS, tokenize
 from .schema import Claim, ModelAnswer, ToolCall
 from .text import PATIENT_RE, clean, patient_ids
 from .tools import ICD
-from .wording import (COVERAGE, MEAT_CUES, MUST, NEED_NOT, NEGATION, NOT_CURRENT, PAST_TENSE, SPECIFIER, SUPPORT, UNCERTAIN,
-                      WEAK_SECTION, denies_condition, is_denial)
+from .wording import (COVERAGE, MEAT_CUES, NEGATION, NOT_CURRENT, PAST_TENSE, SUPPORT, UNCERTAIN,
+                      WEAK_SECTION, is_denial)
 
 DOTTED_CODE = re.compile(r"\b[A-TV-Z]\d[0-9A-Z]\.[0-9A-Z]{1,4}\b", re.I)
 SHORT_CODE = re.compile(r"\b(?!V2[48]\b)[A-TV-Z]\d\d\b(?!\.\w)")  # I10, N18; not the V24/V28 model names
 UNDOTTED = re.compile(r"\b([A-TV-Z]\d\d)(\d{1,4})\b")                 # E1122 means E11.22
-# Rules that only guess from shared words. The second reader may overrule these, not the others.
-GUESSES = {"off_subject", "false_absence", "denial_contradicted", "detail_not_in_quote", "number_only_in_denial"}
-FILLER = set("not no only appear cannot must so since".split())   # in a "no", these are not its subject
 NUMBER = re.compile(r"(?<![A-Za-z\d.])\d+(?:\.\d+)?(?:[a-z]\b)?")
 WORD_NUMBERS = {w: str(n) for n, w in enumerate(
     "two three four five six seven eight nine ten eleven twelve".split(), 2)} | {"twenty": "20", "thirty": "30"}
@@ -197,9 +194,8 @@ def check_form(f: Facts) -> list[str]:
         if "." in code or code in ICD or code not in find_codes(f.quotes + f.tool_text):
             problems.append(f"[code_not_looked_up] icd10_lookup has not confirmed {code}.")
     titles = " ".join(c.title for c, _ in f.cited)
-    for number in sorted(find_numbers(f.text) - find_numbers(f"{f.quotes} {titles} {f.tool_text}")):
-        rule = "number_only_in_denial" if f.denial else "number_not_in_evidence"
-        problems.append(f"[{rule}] the number {number} is not in the quotes or tool results.")
+    for number in [] if f.denial else sorted(find_numbers(f.text) - find_numbers(f"{f.quotes} {titles} {f.tool_text}")):
+        problems.append(f"[number_not_in_evidence] the number {number} is not in the quotes or tool results.")
     if f.patient and f.asserts and not f.notes and not restates_policy(f):
         problems.append("[note_required] keep the code, but add to this same claim a citation quoting the "
                         "diagnosis in the patient note.")
@@ -213,55 +209,9 @@ def restates_policy(f: Facts) -> bool:
     return not f.codes and not patient_ids(f.text) and "HCC" not in f.text and shared * 2 >= len(f.subject) > 0
 
 
-def check_subject(f: Facts) -> list[str]:
-    """The quotes must be about the same thing as the claim."""
-    if not f.evidence or max(e.overlap for e in f.evidence):
-        return []
-    # "The note does not mention diabetes" cannot share words with its quote. Accept it only if
-    # the subject really is absent from every retrieved note.
-    if not (f.denial and f.notes):
-        return ["[off_subject] the quotes are not about the same subject as the claim."]
-    in_notes = {t for c in f.chunks.values() if c.doc_type == "clinical_note" for t in tokenize(c.text)}
-    if re.search(r"\b(evaluated|assessed|treated|monitored)\b", f.text, re.I):
-        return []   # "was not evaluated at that visit" may be true of a condition the notes mention
-    return ["[false_absence] the patient's notes do mention this."] if f.subject & in_notes else []
-
-
-def check_denial(f: Facts) -> list[str]:
-    """A wrong "no" loses a real diagnosis, so it may not quote evidence that says "yes"."""
-    best = max((e.overlap for e in f.evidence), default=0)
-    allowed = re.search(r"\b(?:cannot|not|never)\b.*\bwithout\b", f.text, re.I)   # "cannot be sent without review"
-    if best and NEED_NOT.search(f.text) and not allowed and all(MUST.search(e.sentence) for e in f.evidence if e.overlap == best):
-        return ["[opposite_meaning] the quoted rule says this is required."]
-    if not (f.patient and denies_condition(f.text)) or re.search(r"\bcover(ed|age)\b", f.text, re.I):
-        return []
-    denied = next((c for c in re.split(r"[;,]|\b(?:but|because|since|so)\b", f.text) if denies_condition(c)), f.text)
-    topic = set(tokenize(PATIENT_RE.sub(" ", denied))) - TASK_TERMS - CHART_TERMS - FILLER
-    evidence = f.closest_notes
-    if not re.search(r"\b(visit|encounter|note|urgent care|\d{4}-\d{2}-\d{2})\b", f.text, re.I):
-        # A "no" about the patient, not about one visit, must also hold for the other visits.
-        evidence = evidence + [Evidence(c, s, p, len(f.subject & set(tokenize(p)))) for c in f.chunks.values()
-                               if c.doc_type == "clinical_note" and c.section.lower().startswith("assessment")
-                               for s in split_sentences(c.text) for p in findings(c, s)]
-    for e in evidence:
-        words = set(tokenize(e.part))
-        if len(f.codes) == 1:
-            same = {t for c in f.codes if c in ICD for t in tokenize(ICD[c]["description"])} <= words
-        else:
-            same = not f.codes and len(topic & words) * 2 > len(topic)
-        doubtful = (NEGATION.search(e.part) or UNCERTAIN.search(e.part) or NOT_CURRENT.search(e.sentence)
-                    or WEAK_SECTION.search(e.chunk.section))
-        if same and not doubtful and not find_numbers(f.text) - find_numbers(e.part):
-            return ["[denial_contradicted] a note documents this condition as current."]
-    return []
-
-
 def check_positive(f: Facts) -> list[str]:
-    """A "yes" needs evidence that is positive, certain, current and specific."""
-    problems = []
-    best = max(e.overlap for e in f.evidence)
-    if all(NEGATION.search(e.part) for e in f.evidence if e.overlap == best):
-        problems.append("[opposite_meaning] the quoted sentence says the opposite or is negated.")
+    """A "yes" needs evidence that is certain, current and about the same disease."""
+    problems = codes_without_evidence(f)
     about = f.closest_notes
     if not about:
         return problems
@@ -270,8 +220,6 @@ def check_positive(f: Facts) -> list[str]:
     only_maybe = any(f.subject & set(tokenize(p)) - sure for p in parts if UNCERTAIN.search(p))
     if (only_maybe or all(UNCERTAIN.search(e.part) for e in about)) and (f.asserts or not UNCERTAIN.search(f.text)):
         problems.append("[uncertain_diagnosis] the note only calls this possible or suspected.")
-    elif f.asserts and uncertain_elsewhere(f.subject, about[0].overlap, f.chunks):
-        problems.append("[conflicting_notes] another passage only calls this possible or suspected.")
     if all("problem list" in e.chunk.section.lower() for e in about) and (
             f.asserts or "problem list" not in f.text.lower()):
         problems.append("[problem_list_only] this appears only on a problem list, which is not support. Say so.")
@@ -282,12 +230,6 @@ def check_positive(f: Facts) -> list[str]:
     if f.patient and f.asserts and not shown_meat(f):
         problems.append("[meat_missing] list a MEAT element in meat, and quote the words in the note that show it.")
 
-    problems += codes_without_evidence(f)
-    certain = " ".join(p for c, q in f.cited for s in quoted_sentences(c, q) for p in findings(c, s)
-                       if not NEGATION.search(p))
-    plain = re.sub(r"\b(?:no|not|without)\b[^,;.]*", " ", f.text, flags=re.I)
-    for word in sorted({m.lower() for m in SPECIFIER.findall(plain)} - {m.lower() for m in SPECIFIER.findall(certain)}):
-        problems.append(f"[detail_not_in_quote] the quotes do not say '{word}'.")
     implied = {c for c, row in ICD.items() if row["mock_hcc"] and re.search(rf"\b{row['mock_hcc']}\b", f.text)}
     for code in sorted(f.codes | implied):  # N18.32 means stage 3b, so the quotes must say stage 3b
         stage = re.search(r"stage \w+", ICD.get(code, {}).get("description", ""))
@@ -315,13 +257,6 @@ def codes_without_evidence(f: Facts) -> list[str]:
     return [f"[code_without_evidence] no quoted assessment in the note is about the disease of {c}." for c in missing]
 
 
-def uncertain_elsewhere(subject: set[str], need: int, chunks: dict[str, Chunk]) -> bool:
-    """Is any supplied note passage about the same subject still unsure?"""
-    return any(UNCERTAIN.search(part) and len(subject & set(tokenize(part))) >= need
-               for c in chunks.values() if c.doc_type == "clinical_note"
-               for s in split_sentences(c.text) for part in re.split(r"[,;]\s+", s))
-
-
 def shown_meat(f: Facts) -> list[str]:
     """The MEAT elements the model named that the quoted note sentences also show."""
     quoted = " ".join(s for c, q in f.cited if c.doc_type == "clinical_note" for s in quoted_sentences(c, q))
@@ -330,8 +265,8 @@ def shown_meat(f: Facts) -> list[str]:
 
 def check_claim(f: Facts) -> list[str]:
     problems = check_form(f)
-    if f.evidence:
-        problems += check_subject(f) + (check_denial(f) if f.denial else check_positive(f))
+    if f.evidence and not f.denial:
+        problems += check_positive(f)
     return problems
 
 
@@ -355,7 +290,7 @@ def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
     """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
     if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I):
         return not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item)
-    topic = set(tokenize(PATIENT_RE.sub(" ", item))) - TASK_TERMS - CHART_TERMS - FILLER
+    topic = set(tokenize(PATIENT_RE.sub(" ", item))) - TASK_TERMS - CHART_TERMS - {"no", "not"}
     return bool(NEGATION.search(item) and topic) and any(
         topic <= set(tokenize(part)) and not any(p.search(part) for p in (NEGATION, UNCERTAIN, NOT_CURRENT))
         for c in chunks.values() if c.doc_type == "clinical_note" and not WEAK_SECTION.search(c.section)

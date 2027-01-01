@@ -41,8 +41,8 @@ My Task 1 flow: limit to one patient, retrieve, let the model call tools, check 
 
 | What goes wrong | Why I expect it | In place now | What I would add |
 |---|---|---|---|
-| A real quote is used for a conclusion it does not prove | Word rules alone caught 10 of 24 such claims in my tests | A second model call reads each claim against its quote; a coder reviews every patient answer | A different model as second reader, measured on coder-labelled charts |
-| The search misses evidence, and "not found" is read as "not in the chart" | It happened: a question with the word "list" matched only the problem list, and the answer wrongly denied diabetes | Code questions now get every visit's assessment; a "no" is checked against the other assessments too | Embeddings, and recall measured on labelled charts for each release |
+| A real quote is used for a conclusion it does not prove | Code rules alone caught only 6 of 24 such claims in my tests | A second, different model reads each claim against its quote; a coder reviews every patient answer | Measure the second reader on coder-labelled charts |
+| The search misses evidence, and "not found" is read as "not in the chart" | It happened: a question with the word "list" matched only the problem list, and the answer wrongly denied diabetes | Code questions now get every visit's assessment; the second reader also sees the other assessments when it checks a "no" | Embeddings, and recall measured on labelled charts for each release |
 | The model or a tool is slow or rate limited | It happened throughout my free-tier testing | Timeouts, retries with backoff, a request deadline, low confidence when a tool fails | A queue with a concurrency limit |
 
 ## 5. Evaluating suggested HCC codes

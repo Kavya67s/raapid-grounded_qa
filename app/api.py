@@ -90,7 +90,7 @@ def ask(body: AskRequest, request: Request) -> ServiceResponse:
     if not response.usage.llm_calls:
         limiter.refund(visitor)
     # Never save an answer that was weakened by a temporary failure.
-    temporary = {"tool_failure", "coverage_could_not_be_checked", "second_check_unavailable"} & set(response.review_reasons)
+    temporary = {"tool_failure", "coverage_could_not_be_checked"} & set(response.review_reasons)
     if body.query in EXAMPLES and response.status != "error" and not temporary:
         _saved[body.query] = response
     return response
