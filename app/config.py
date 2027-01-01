@@ -38,7 +38,6 @@ TOP_K_POLICY = 3
 TOP_K_CHART = 6           # notes supplied when the question is about the whole chart
 MIN_SCORE = 0.16          # below this a chunk is treated as irrelevant
 MIN_SCORE_NOTE = 0.05     # lower, because notes are already limited to one patient
-SHORT_CHART_WORDS = 400   # a chart up to this size is sent whole
 CONTEXT_MAX_WORDS = 900   # hard budget for retrieved text in one prompt
 
 MAX_TOOL_ROUNDS = 4

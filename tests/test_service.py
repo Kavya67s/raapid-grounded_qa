@@ -1287,9 +1287,11 @@ def test_coverage_needs_a_visit_date():
     assert GroundedQA(ScriptedLLM(ELIG, reply)).ask(q).status == "answered"
 
 
-def test_short_chart_is_sent_whole():
+def test_matched_note_brings_its_results_but_not_the_whole_chart():
     hits = VectorStore(load_corpus()).search("Was the CKD of PT-1001 present for at least 3 months?", "PT-1001")
-    assert {c.chunk_id for c in load_corpus() if c.patient_id == "PT-1001"} <= {h.chunk.chunk_id for h in hits}
+    assert "note-1001-a#2" in {h.chunk.chunk_id for h in hits}
+    hits = VectorStore(load_corpus()).search("Did PT-1005 have influenza?", "PT-1005")
+    assert "note-1005#2" not in {h.chunk.chunk_id for h in hits}   # family history is not relevant here
 
 
 @pytest.mark.parametrize("text,planted", [

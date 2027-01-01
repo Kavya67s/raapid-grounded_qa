@@ -118,17 +118,16 @@ class VectorStore:
                 notes = [Hit(c, config.MIN_SCORE) for c in chart][: config.TOP_K_CHART]
                 skipped = len(chart) > len(notes)
             if notes:
-                # A matched note brings its own assessment, which says whether the condition was
-                # actually evaluated. A question about codes or support gets the assessment of every
+                # A matched note brings its own assessment and results, which show whether the condition
+                # was actually evaluated. A question about codes or support gets the assessment of every
                 # visit, because one visit may only list what another visit assessed. Every patient
                 # question also carries the core standard.
                 docs = {h.chunk.doc_id for h in notes}
                 seen = {h.chunk.chunk_id for h in notes + policies}
-                chart_words = sum(len(c.text.split()) for c in self.chunks if is_note(c))
-                whole = chart_words <= config.SHORT_CHART_WORDS   # a short chart fits, so nothing is hidden from the model
                 extra = [Hit(c, round(self._score(topic or tokens, i), 3)) for i, c in enumerate(self.chunks)
-                         if c.chunk_id not in seen and (c.core or (whole and is_note(c)) or (
-                             (c.doc_id in docs or (about_chart and is_note(c))) and c.section.lower().startswith("assessment")))]
+                         if c.chunk_id not in seen and (c.core or (
+                             c.doc_id in docs and c.section.lower().startswith(("assessment", "results"))) or (
+                             about_chart and is_note(c) and c.section.lower().startswith("assessment")))]
                 notes += extra
         kept, words = Hits(), 0
         kept.left_out = skipped
