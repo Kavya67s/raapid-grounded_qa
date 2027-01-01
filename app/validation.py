@@ -69,12 +69,12 @@ def parse(raw: str | None) -> tuple[ModelAnswer | None, list[str]]:
 
 def is_definition(text: str, codes: set[str]) -> bool:
     """"The ICD-10 code for COPD is J44.9" is a dictionary fact, not a claim about a patient."""
-    if not codes or not codes <= set(ICD) or not re.search(r"\bcode\b", text, re.I):
+    if not codes or not codes <= set(ICD) or not re.search(r"\bcode\b|\b(?:means|stands for)\b", text, re.I):
         return False
     if re.search(r"\b(patient|PT-\d+|has|have|had|support\w*|submit\w*)\b", text, re.I):
         return False
     described = {t for c in codes for t in tokenize(ICD[c]["description"])}
-    words = {t for t in tokenize(text) if not t[0].isdigit() and "." not in t} - TASK_TERMS - CHART_TERMS
+    words = {t for t in tokenize(re.sub(r"\b(?:means|stands for)\b", " ", text)) if not t[0].isdigit() and "." not in t} - TASK_TERMS - CHART_TERMS
     return bool(words) and words <= described
 
 
@@ -278,12 +278,19 @@ def description_words(code: str) -> set[str]:
     return set(tokenize(text)) - set(tokenize("unspecified without complications"))
 
 
+def turned_down(text: str) -> set[str]:
+    """Codes the sentence says no to: "rather than E11.9", "E11.9 is not correct"."""
+    code = r"([A-TV-Z]\d[0-9A-Z](?:\.\w{1,4})?)\b"
+    return {c.upper() for c in re.findall(rf"\b(?:rather than|instead of|not) {code}", text, re.I) + re.findall(
+        rf"\b{code} (?:is|was|would be) (?:not|in)\s?(?:the )?(?:correct|right|appropriate|accurate|best|specific enough)\b", text, re.I)}
+
+
 def less_specific_codes(f: Facts) -> list[str]:
     """E11.9 is wrong if a quoted sentence clearly describes E11.22, a more exact code of the same category."""
     sentences = [set(tokenize(s)) for c, q in f.cited if c.doc_type == "clinical_note" and not WEAK_SECTION.search(c.section)
                  for s in quoted_sentences(c, q) if not any(p.search(s) for p in (NEGATION, UNCERTAIN, NOT_CURRENT))]
     # A bare "HCC 38" stands for the codes that map to it.
-    named = f.codes & set(ICD) or {c for c, row in ICD.items() if row["mock_hcc"] and re.search(rf"\b{row['mock_hcc']}\b", f.text, re.I)}
+    named = f.codes & set(ICD) - turned_down(f.text) if f.codes else {c for c, row in ICD.items() if row["mock_hcc"] and re.search(rf"\b{row['mock_hcc']}\b", f.text, re.I)}
     better = {(c, other) for c in named for other in ICD if f.asserts and other[:3] == c[:3]
               and (c in f.codes or ICD[c]["mock_hcc"] != ICD[other]["mock_hcc"])
               and description_words(c) < description_words(other) and any(description_words(other) <= s for s in sentences)}

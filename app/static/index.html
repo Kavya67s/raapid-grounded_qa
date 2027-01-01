@@ -77,7 +77,8 @@ const reason = r => { const m = r.match(/^visit_(.+)_outside_coverage$/); return
 function list(box, title, items) { if (!items.length) return; box.append(el("h2", title)); const ul = el("ul"); items.forEach(i => ul.append(el("li", i))); box.append(ul); }
 function show(r) {
   const box = $("result"); box.replaceChildren();
-  box.append(el("p", `${STATUS[r.status]}. Confidence: ${r.confidence}.`, "status " + r.status));
+  const headline = r.review_reasons.includes("nothing_relevant_retrieved") ? "No matching text found" : STATUS[r.status];
+  box.append(el("p", `${headline}. Confidence: ${r.confidence}.`, "status " + r.status));
   if (!r.claims.length) box.append(el("p", r.answer));
   r.claims.forEach(c => {
     const d = el("div", "", "claim"); d.append(el("p", c.text));

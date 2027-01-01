@@ -1621,3 +1621,62 @@ def test_scorer_reads_no_mention_of_as_a_no():
     assert says_no("The note documents only hypertension, with no mention of diabetes or chronic kidney disease.", "diabetes")
     assert not says_no("Diabetes is supported, with no mention of complications.", "diabetes")
     assert not says_no("Type 2 diabetes is supported for PT-1004 with no evidence of diabetes complications.", "diabetes")
+
+
+# ---- Everyday wording, and choosing between two codes ----
+
+@pytest.mark.parametrize("q,chunk", [
+    ("How long do we have to delete a bad code?", "policy-review#4"), ("What is the deadline to remove a wrong code?", "policy-review#4"),
+    ("What if a code was sent by mistake?", "policy-review#4"), ("Does a phone visit count?", "policy-review#3"),
+    ("Are Zoom visits allowed?", "policy-review#3"), ("Can we submit a visit that was done over the telephone?", "policy-review#3")])
+def test_everyday_wording_finds_the_policy(q, chunk):
+    assert chunk in {h.chunk.chunk_id for h in VectorStore(load_corpus()).search(q, None)}
+
+
+def test_everyday_words_do_not_open_the_door_to_other_topics():
+    assert not VectorStore(load_corpus()).search("How do I reset my phone?", None)
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("E11.22 is supported rather than E11.9.", True),
+    ("E11.9 is not correct for PT-1001 because the note documents diabetic chronic kidney disease.", True),
+    ("E11.9 is supported rather than E11.22.", False), ("E11.22 is not correct; E11.9 is supported for PT-1001.", False),
+    ("E11.9 and E11.22 are supported for PT-1001.", False)])
+def test_choosing_between_two_codes(text, ok):
+    reply = quoting(text, ["note-1001-a#3"], ["treated"], ["T1"])
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="E11"), *[reply] * 3)).ask("Should PT-1001 be E11.9 or E11.22?")
+    assert (r.status == "answered") is ok and (ok or "less_specific_code" in r.rejected_checks)
+
+
+def test_saying_what_a_code_means_needs_no_meat():
+    reply = quoting("N18.32 means chronic kidney disease, stage 3b.", ["note-1001-a#3"], refs=["T1"])
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="N18.32"), reply)).ask("What does N18.32 mean for PT-1001?")
+    assert r.status == "answered"
+
+
+def test_slash_between_patients_and_short_phone_number():
+    from app.phi import redact
+    from app.text import patient_ids
+    assert patient_ids("PT-1004/1005") == {"PT-1004", "PT-1005"}
+    assert "555-1234" not in str(redact("Call 555-1234 about PT-1002"))
+
+
+def test_reader_background_stays_in_the_word_budget(monkeypatch):
+    qa = GroundedQA(ScriptedLLM())
+    chunks = {c.chunk_id: c for c in qa.store.chunks if c.patient_id == "PT-1005"}
+    everything = len(qa._chart(chunks))
+    monkeypatch.setattr(config, "CONTEXT_MAX_WORDS", 60)
+    notes = qa._chart(chunks)
+    assert 0 < len(notes) < everything and sum(len(n["text"].split()) for n in notes) <= 60
+
+
+def test_forced_tool_reaches_the_provider(monkeypatch):
+    import httpx
+    from app.llm import ChatClient
+    monkeypatch.setattr(config, "LLM_API_KEY", "x")
+    sent = []
+    def reply(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "usage": {}})
+    ChatClient(transport=httpx.MockTransport(reply)).chat([{"role": "user", "content": "hi"}], tools=[{"type": "function"}], force_tool="submit_answer")
+    assert sent[0]["tool_choice"] == {"type": "function", "function": {"name": "submit_answer"}}

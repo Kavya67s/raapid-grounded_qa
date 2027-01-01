@@ -7,7 +7,7 @@ A small service that answers a coder's questions about clinical notes and coding
 A question goes through these steps:
 
 1. Clean the text, redact obvious identifiers, and limit the search to the one patient named.
-2. Find relevant chunks. If an off-topic question matches nothing, refuse without calling the model.
+2. Find relevant chunks. If nothing matches, refuse without calling the model.
 3. Let the model call two mock tools, `icd10_lookup` and `check_eligibility`.
 4. The model finishes by calling `submit_answer`, whose arguments are the JSON schema.
 5. Check the answer with code rules, then with a second model call that reads each claim next to its evidence. If a check fails, tell the model why and let it try again, at most twice. After that the answer is withheld.
@@ -16,7 +16,7 @@ A question goes through these steps:
 
 **Chunking.** I split by section before size, because the same words mean different things under "Problem list" and "Assessment and plan". Chunks hold up to 90 words with one sentence of overlap, since a citation should point to a few lines and not a page. Retrieved text is capped at 900 words, so a long document is never sent whole, though a very short note can fit in full. I would read a very long chart one encounter at a time and combine the cited results.
 
-**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 22 times and ranked first 14 times. I would add embeddings for long charts.
+**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 23 times and ranked first 15 times, after I added some everyday words such as "phone visit". I would add embeddings for long charts.
 
 **Rules for what rules can settle.** Coverage is a yes/no fact, so code writes that sentence from the tool result and the model cannot get it backwards. Code also flags a suggested code if the visit falls outside coverage.
 
@@ -30,7 +30,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. If it cannot run, the answer is withheld.
 
-**What I removed.** I first tried to catch wrong meaning with more word rules. They rejected correct answers and still missed reworded mistakes, so the second reader replaced them.
+**What I removed.** I first tried to catch wrong meaning with more word rules. They rejected correct answers and still missed reworded mistakes, so the second reader replaced most of them. The rules that remain can still reject a correct answer.
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment and an audit finding.
 
@@ -50,7 +50,7 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | Older version: ten main, v1 and v2; five extra | qwen3.8-27b, none | 10/10 each; 5/5 |
 | Older version: five extra | gpt-oss-120b, none | 4/5 |
 
-An earlier run scored 9/10 because my scorer misread a correct "no mention of diabetes", so I fixed the scorer and ran again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. The default Groq pair (gpt-oss-120b, gpt-oss-20b) has not had a full run, because its free limit is small. All 330 offline tests pass.
+An earlier run scored 9/10 because my scorer misread a correct "no mention of diabetes", so I fixed the scorer and ran again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. The default Groq pair (gpt-oss-120b, gpt-oss-20b) has not had a full run, because its free limit is small. All 346 offline tests pass.
 
 I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
@@ -59,7 +59,7 @@ I also tested the checks on claims with real quotes. Each set has 12 wrong and 1
 | First set | 3/12, 10/10 | 12/12, 10/10 |
 | Written after the reader's prompt | 4/12, 9/10 | 12/12, 10/10 |
 | Yes/no mix-ups | 0/12, 10/10 | 12/12, 10/10 |
-| ICD-10 codes and HCCs | 10/12, 9/10 | 11/12, 10/10 |
+| ICD-10 codes and HCCs | 10/12, 10/10 | 11/12, 10/10 |
 
 These sets test single claims, not full answers.
 

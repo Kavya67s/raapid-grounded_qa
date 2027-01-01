@@ -1,7 +1,7 @@
 {
   "reader": "rules",
   "wrong_claims_caught": "10/12",
-  "correct_claims_kept": "9/10",
+  "correct_claims_kept": "10/10",
   "rows": [
     {
       "claim": "N18.31 is supported for PT-1001.",
@@ -138,7 +138,7 @@
       "lookup": "N18.32",
       "meat": [],
       "supported": true,
-      "rejected_because": "[meat_missing] Claim 1: list a MEAT element in meat, and quote the words in the note that show it."
+      "rejected_because": ""
     },
     {
       "claim": "E11.9 is the right code for the diabetes of PT-1001.",

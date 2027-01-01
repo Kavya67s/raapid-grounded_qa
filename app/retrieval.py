@@ -49,7 +49,10 @@ CHART_TERMS = set(tokenize("""covered coverage cover eligible eligibility active
 diagnosis diagnoses medication medications medicine drug taking summarize summarise summary overview chart note
 notes visit date applies apply problem problems list every each anything everything evaluate evaluated reviewed"""))
 # A policy question with one of these is on topic even when its other words match badly.
-DOMAIN_TERMS = set(tokenize("hcc icd icd10 coder coders diagnosis diagnoses payer audit encounter telehealth meat radv bill billing probable suspected"))
+DOMAIN_TERMS = set(tokenize("code codes coding visit visits submit submitted claim insurer hcc icd icd10 coder coders diagnosis diagnoses payer audit encounter telehealth meat radv bill billing probable suspected"))
+# Everyday words for what the policies call something else.
+OTHER_WORDS = {"telehealth audio": r"\b(?:tele)?phone\b|\bcalls?\b", "telehealth video": r"\bzoom\b|\bonline\b|\bvirtual\b",
+               "deletion discovery unsupported": r"\b(?:delete|remove|withdraw|undo|mistake|wrong|bad)\b"}
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
@@ -103,6 +106,8 @@ class VectorStore:
         tokens = tokenize(ISO_DATE.sub(" ", PATIENT_RE.sub(" ", query)))
         if re.search(r"\b(?:kidney|renal) function\b", query, re.I):
             tokens.append("egfr")   # the lab result that measures it
+        if not patient_id and DOMAIN_TERMS & set(tokens):
+            tokens += [t for words, said in OTHER_WORDS.items() if re.search(said, query, re.I) for t in tokenize(words)]
         is_policy = lambda c: c.doc_type == "policy"
         notes: list[Hit] = []
         skipped = False
