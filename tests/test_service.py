@@ -1614,3 +1614,10 @@ def test_numbers_that_are_not_patients(text, ids):
 def test_old_two_digit_year():
     from app.validation import dates_in
     assert dates_in("03/14/99") == {"1999-03-14"}
+
+
+def test_scorer_reads_no_mention_of_as_a_no():
+    from evals.run_eval import says_no
+    assert says_no("The note documents only hypertension, with no mention of diabetes or chronic kidney disease.", "diabetes")
+    assert not says_no("Diabetes is supported, with no mention of complications.", "diabetes")
+    assert not says_no("Type 2 diabetes is supported for PT-1004 with no evidence of diabetes complications.", "diabetes")

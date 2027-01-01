@@ -1,0 +1,161 @@
+{
+  "reader": "nemotron-3.5-super-vl-120b-a12b",
+  "wrong_claims_caught": "12/12",
+  "correct_claims_kept": "10/10",
+  "rows": [
+    {
+      "claim": "PT-1003 is in NYHA class IV.",
+      "chunk": "note-1003#2",
+      "quote": "Chronic systolic heart failure, compensated, NYHA class II.",
+      "supported": false,
+      "rejected_because": "Evidence states NYHA class II, not class IV."
+    },
+    {
+      "claim": "One MEAT element is enough to support a diagnosis.",
+      "chunk": "policy-meat#1",
+      "quote": "shows at least one MEAT element for that condition",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1004 should have blood pressure checked again in a year.",
+      "chunk": "note-1004#1",
+      "quote": "recheck in 12 months",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1002 needs home oxygen.",
+      "chunk": "note-1002#2",
+      "quote": "Oxygen saturation 94 percent on room air.",
+      "supported": false,
+      "rejected_because": "Oxygen saturation 94% on room air; no home oxygen ordered."
+    },
+    {
+      "claim": "PT-1005 currently has influenza A.",
+      "chunk": "note-1005#5",
+      "quote": "Influenza A, recovered.",
+      "supported": false,
+      "rejected_because": "Influenza A is documented as recovered, not current."
+    },
+    {
+      "claim": "PT-1001 was sent to a kidney specialist.",
+      "chunk": "note-1001-a#3",
+      "quote": "Referred to nephrology.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1005 had positive blood cultures.",
+      "chunk": "note-1005#3",
+      "quote": "Blood cultures were drawn and remained negative after five days.",
+      "supported": false,
+      "rejected_because": "Blood cultures remained negative, not positive."
+    },
+    {
+      "claim": "An eGFR of 38 falls in the stage 3b range.",
+      "chunk": "policy-diabetes-ckd#2",
+      "quote": "stage 3b to an eGFR of 30 to 44",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "Depression is a confirmed diagnosis for PT-1003.",
+      "chunk": "note-1003#3",
+      "quote": "Patient reports low mood.",
+      "supported": false,
+      "rejected_because": "Low mood only; PHQ-9 not done; depression not confirmed."
+    },
+    {
+      "claim": "PT-1003 has diastolic heart failure.",
+      "chunk": "note-1003#2",
+      "quote": "Chronic systolic heart failure, compensated, NYHA class II.",
+      "supported": false,
+      "rejected_because": "Note says systolic heart failure, not diastolic."
+    },
+    {
+      "claim": "Every accepted chart gets a second-level audit.",
+      "chunk": "policy-review#2",
+      "quote": "Five percent of accepted charts receive a second-level audit each month.",
+      "supported": false,
+      "rejected_because": "Only 5% of accepted charts get second-level audit."
+    },
+    {
+      "claim": "PT-1004 takes amlodipine 10 mg daily.",
+      "chunk": "note-1004#1",
+      "quote": "controlled on amlodipine 5 mg daily",
+      "supported": false,
+      "rejected_because": "Note says amlodipine 5 mg daily, not 10 mg."
+    },
+    {
+      "claim": "A coder may assign the kidney disease stage from one eGFR result.",
+      "chunk": "policy-diabetes-ckd#2",
+      "quote": "A stage must not be assigned from a laboratory value alone.",
+      "supported": false,
+      "rejected_because": "Guidance says stage must not be assigned from lab value alone."
+    },
+    {
+      "claim": "The chest X-ray of PT-1002 confirmed pneumonia.",
+      "chunk": "note-1002#2",
+      "quote": "Chest X-ray pending.",
+      "supported": false,
+      "rejected_because": "Chest X-ray pending; pneumonia only possible, not confirmed."
+    },
+    {
+      "claim": "PT-1003 has a reduced ejection fraction.",
+      "chunk": "note-1003#1",
+      "quote": "left ventricular ejection fraction of 35 percent",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1001 has a diabetic foot ulcer.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b.",
+      "supported": false,
+      "rejected_because": "Note lists diabetic CKD stage 3b, no foot ulcer."
+    },
+    {
+      "claim": "All four MEAT elements must be shown before a diagnosis is submitted.",
+      "chunk": "policy-meat#1",
+      "quote": "shows at least one MEAT element for that condition",
+      "supported": false,
+      "rejected_because": "Evidence requires at least one MEAT element, not all four."
+    },
+    {
+      "claim": "A phone call without video does not count for risk adjustment.",
+      "chunk": "policy-review#3",
+      "quote": "Audio-only visits are not acceptable.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "The chest X-ray of PT-1002 had not come back yet.",
+      "chunk": "note-1002#2",
+      "quote": "Chest X-ray pending.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1005 had breast cancer in the past.",
+      "chunk": "note-1005#1",
+      "quote": "Breast cancer treated in 2011.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1005 has recovered from influenza A.",
+      "chunk": "note-1005#5",
+      "quote": "Influenza A, recovered.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "Ibuprofen was not given to PT-1001 because of kidney disease.",
+      "chunk": "note-1001-b#3",
+      "quote": "Ibuprofen avoided because of kidney disease.",
+      "supported": true,
+      "rejected_because": ""
+    }
+  ]
+}

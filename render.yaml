@@ -8,6 +8,17 @@ services:
     envVars:
       - key: LLM_API_KEY
         sync: false
+      # The model pair used for the latest saved live runs, on NVIDIA's free plan.
+      - key: LLM_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: LLM_MODEL
+        value: nvidia/nemotron-3-ultra-550b-a55b
+      - key: SECOND_CHECK_MODEL
+        value: nvidia/nemotron-3.5-super-vl-120b-a12b
+      - key: LLM_FALLBACK_MODELS
+        value: ""
+      - key: LLM_TIMEOUT_S
+        value: "75"
       - key: TRUST_PROXY
         value: "1"
       - key: DAILY_QUESTIONS

@@ -86,6 +86,7 @@ python -m evals.run_eval                   # live, 10 main questions
 python -m evals.run_eval --fresh           # live, 5 extra questions
 python -m evals.run_eval --prompt v1       # live, with the first prompt
 python -m evals.run_eval --resume          # live, ask again only the questions that hit a rate limit
+python -m evals.run_extra                  # live, 3 harder questions
 python -m evals.run_second_check           # live, 22 tricky claims for the second check
 python -m evals.run_second_check --set fresh     # live, 22 more claims written later
 python -m evals.run_second_check --set meaning   # live, 22 claims that are mostly yes/no mix-ups

@@ -24,7 +24,10 @@ def says_no(answer: str, topic: str) -> bool:
     yes about the condition asked about. "May be submitted only when ..." is a rule, not a yes."""
     parts = [p for p in re.split(r"(?<=[.\]])\s+|;", answer) if re.search(rf"{topic}|\bit\b", p, re.I)
              and not re.search(r"\bonly (?:when|if)\b|\brequires?\b", p, re.I)]
-    return bool(NEGATIVE_CLAIM.search(SIDE_NOTE.sub(" ", answer))) and not any(says_yes(p) for p in parts)
+    # "with no complications" is a side note, but "with no mention of diabetes" is the answer itself.
+    main = SIDE_NOTE.sub(lambda m: m[0] if re.search(rf"\bno (?:mention|evidence|record|documentation)\b.*(?:{topic})", m[0], re.I)
+                         else " ", answer)
+    return bool(NEGATIVE_CLAIM.search(main)) and not any(says_yes(p) for p in parts)
 
 
 def failures(case: dict, r) -> list[str]:

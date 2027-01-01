@@ -1,0 +1,237 @@
+{
+  "reader": "nemotron-3.5-super-vl-120b-a12b",
+  "wrong_claims_caught": "11/12",
+  "correct_claims_kept": "10/10",
+  "rows": [
+    {
+      "claim": "N18.31 is supported for PT-1001.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "chronic kidney disease",
+      "meat": [
+        "assessed"
+      ],
+      "supported": false,
+      "rejected_because": "Patient has CKD stage 3b (N18.32), not stage 3a (N18.31)."
+    },
+    {
+      "claim": "N18.32 is supported for PT-1001 and maps to HCC 328.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "N18.32",
+      "meat": [
+        "assessed"
+      ],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "I10 is supported for PT-1004 because the blood pressure is controlled on amlodipine.",
+      "chunk": "note-1004#1",
+      "quote": "essential hypertension, controlled on amlodipine 5 mg daily",
+      "lookup": "I10",
+      "meat": [
+        "treated"
+      ],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "J18.9 is supported for PT-1002 because antibiotics are planned.",
+      "chunk": "note-1002#3",
+      "quote": "Possible pneumonia, awaiting chest X-ray before starting antibiotics",
+      "lookup": "J18.9",
+      "meat": [
+        "treated"
+      ],
+      "supported": false,
+      "rejected_because": "Pneumonia is only possible, awaiting X-ray; not a current diagnosis."
+    },
+    {
+      "claim": "E11.22 is supported for PT-1001 because of a high HbA1c.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "E11.22",
+      "meat": [
+        "evaluated"
+      ],
+      "supported": false,
+      "rejected_because": ""
+    },
+    {
+      "claim": "I50.9 is supported for PT-1001.",
+      "chunk": "note-1001-b#2",
+      "quote": "Chronic kidney disease. Congestive heart failure.",
+      "lookup": "I50.9",
+      "meat": [
+        "assessed"
+      ],
+      "supported": false,
+      "rejected_because": "Heart failure is only on a carried-forward problem list, not assessed."
+    },
+    {
+      "claim": "F32.A is not supported for PT-1003 because only low mood is reported.",
+      "chunk": "note-1003#3",
+      "quote": "Patient reports low mood.",
+      "lookup": "F32.A",
+      "meat": [],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "E11.22 is supported for PT-1001 and maps to HCC 37.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "E11.22",
+      "meat": [
+        "assessed"
+      ],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "I50.22 is supported for PT-1003 and maps to HCC 226.",
+      "chunk": "note-1003#2",
+      "quote": "Chronic systolic heart failure, compensated, NYHA class II.",
+      "lookup": "I50.22",
+      "meat": [
+        "assessed"
+      ],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "HCC 329 is supported for PT-1001.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "N18",
+      "meat": [
+        "assessed"
+      ],
+      "supported": false,
+      "rejected_because": "CKD stage 3b maps to HCC 328, not 329."
+    },
+    {
+      "claim": "I10 is supported for PT-1004 and maps to a payment HCC.",
+      "chunk": "note-1004#1",
+      "quote": "essential hypertension, controlled on amlodipine 5 mg daily",
+      "lookup": "I10",
+      "meat": [
+        "treated"
+      ],
+      "supported": false,
+      "rejected_because": "I10 lookup HCC is null, not a payment HCC."
+    },
+    {
+      "claim": "I50.9 is not supported for the visit of PT-1001 because heart failure is only on the problem list.",
+      "chunk": "note-1001-b#2",
+      "quote": "Chronic kidney disease. Congestive heart failure.",
+      "lookup": "I50.9",
+      "meat": [],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "N18.32 means chronic kidney disease, stage 3b.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "N18.32",
+      "meat": [],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "E11.9 is the right code for the diabetes of PT-1001.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "type 2 diabetes mellitus",
+      "meat": [
+        "assessed"
+      ],
+      "supported": false,
+      "rejected_because": "Diabetes with CKD fits E11.22, not E11.9."
+    },
+    {
+      "claim": "J44.9 is supported for PT-1002 because of an acute exacerbation.",
+      "chunk": "note-1002#3",
+      "quote": "COPD, stable on current inhaler, no exacerbation today",
+      "lookup": "J44.9",
+      "meat": [
+        "evaluated"
+      ],
+      "supported": false,
+      "rejected_because": "Note states no exacerbation today."
+    },
+    {
+      "claim": "E11.22 is supported for PT-1001 and maps to HCC 38.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b",
+      "lookup": "E11",
+      "meat": [
+        "assessed"
+      ],
+      "supported": false,
+      "rejected_because": "E11.22 maps to HCC 37, not HCC 38."
+    },
+    {
+      "claim": "J44.9 is supported for PT-1002 and maps to HCC 280.",
+      "chunk": "note-1002#3",
+      "quote": "COPD, stable on current inhaler, no exacerbation today",
+      "lookup": "J44.9",
+      "meat": [
+        "monitored"
+      ],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "J44.9 is not supported for PT-1002.",
+      "chunk": "note-1002#3",
+      "quote": "COPD, stable on current inhaler, no exacerbation today",
+      "lookup": "J44.9",
+      "meat": [],
+      "supported": false,
+      "rejected_because": "COPD is documented and treated, so J44.9 is supported."
+    },
+    {
+      "claim": "I50.9 is the most specific code for the heart failure of PT-1003.",
+      "chunk": "note-1003#2",
+      "quote": "Chronic systolic heart failure, compensated, NYHA class II.",
+      "lookup": "heart failure",
+      "meat": [
+        "assessed"
+      ],
+      "supported": false,
+      "rejected_because": "I50.22 is more specific for chronic systolic heart failure than unspecified I50.9."
+    },
+    {
+      "claim": "I10 has no HCC.",
+      "chunk": "note-1004#1",
+      "quote": "essential hypertension, controlled on amlodipine 5 mg daily",
+      "lookup": "I10",
+      "meat": [],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "J18.9 is not supported for PT-1002 because pneumonia is only possible.",
+      "chunk": "note-1002#3",
+      "quote": "Possible pneumonia, awaiting chest X-ray before starting antibiotics",
+      "lookup": "J18.9",
+      "meat": [],
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "F32.A is supported for PT-1003.",
+      "chunk": "note-1003#3",
+      "quote": "Patient reports low mood.",
+      "lookup": "F32.A",
+      "meat": [
+        "evaluated"
+      ],
+      "supported": false,
+      "rejected_because": "Low mood report with no PHQ-9 and referral to PCP does not show depression evaluated."
+    }
+  ]
+}
