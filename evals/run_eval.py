@@ -60,6 +60,17 @@ def reworded(qa: GroundedQA) -> int:
     return 0
 
 
+OUTAGE = {"model_unavailable", "second_check_unavailable", "service_not_configured"}
+
+
+def result_name(a) -> str:
+    return "retrieval" if a.retrieval_only else f"{'fresh' if a.fresh else 'live'}_{a.prompt}_{config.LLM_MODEL.split('/')[-1]}".replace(":", "-")
+
+
+def unfinished(a):
+    return config.ROOT / "evals" / "results" / f"{result_name(a)}.unfinished.json"
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--prompt", choices=["v1", "v2"], default="v2")
@@ -67,13 +78,23 @@ def main() -> int:
     p.add_argument("--fresh", action="store_true")
     p.add_argument("--pause", type=float, default=0, help="seconds between cases, for free-tier limits")
     p.add_argument("--reworded", action="store_true")
+    p.add_argument("--resume", action="store_true", help="ask again only the questions that had no model available")
     a = p.parse_args()
     if a.reworded:
         return reworded(GroundedQA())
     cases = json.loads((config.ROOT / "evals" / ("fresh_cases.json" if a.fresh else "cases.json")).read_text())
     qa = GroundedQA()
-    rows = []
+    rows, retried, earlier = [], [], {}
+    if a.resume:
+        last = json.loads(unfinished(a).read_text())
+        retried = last["retried_after_outage"]
+        earlier = {r["id"]: r for r in last["rows"] if not OUTAGE & set(r["response"]["review_reasons"])}
     for case in cases:
+        if case["id"] in earlier:   # already answered: keep it, pass or fail
+            rows.append(earlier[case["id"]])
+            continue
+        if a.resume:
+            retried = retried + [case["id"]]
         if a.retrieval_only:
             got = {h.chunk.doc_id for h in qa.store.search(case["query"], next(iter(patient_ids(case["query"])), None))}
             bad = [f"did not retrieve {d}" for d in case.get("cite", []) if d.split("#")[0] not in got]
@@ -87,10 +108,12 @@ def main() -> int:
         print(f"{'PASS' if not bad else 'FAIL'}  {case['id']:20} {'; '.join(bad)}", flush=True)
     passed = sum(r["passed"] for r in rows)
     print(f"\n{passed}/{len(rows)} passed")
-    if not a.retrieval_only and any({"model_unavailable", "service_not_configured"} & set(r["response"]["review_reasons"]) for r in rows):
-        print("The model was not available for every question, so this run was not saved.")
-        return 1
-    name = "retrieval" if a.retrieval_only else f"{'fresh' if a.fresh else 'live'}_{a.prompt}_{config.LLM_MODEL.split('/')[-1]}".replace(":", "-")
+    name = result_name(a)
+    path = config.ROOT / "evals" / "results" / f"{name}.json"
+    outages = [r["id"] for r in rows if OUTAGE & set(r.get("response", {}).get("review_reasons", []))]
+    if outages:
+        print(f"No model was available for {', '.join(outages)}. Run again with --resume to ask only these.")
+        path = unfinished(a)
     if not a.retrieval_only:
         u = [r["response"]["usage"] for r in rows if r["response"]["usage"]["llm_calls"]]
         if u:
@@ -99,9 +122,9 @@ def main() -> int:
                   f"{mean('output_tokens'):.0f} tok, latency {(mean('latency_ms') - mean('retry_wait_ms')) / 1000:.1f}s "
                   f"(plus {mean('retry_wait_ms') / 1000:.1f}s rate-limit wait), "
                   f"cost ${mean('estimated_cost_usd'):.5f}, repairs {sum(x['repairs'] for x in u)}")
-    (config.ROOT / "evals" / "results" / f"{name}.json").write_text(json.dumps(
+    path.write_text(json.dumps(
         {"model": None if a.retrieval_only else config.LLM_MODEL,
-         "second_reader": config.SECOND_CHECK_MODEL if config.SECOND_CHECK and not a.retrieval_only else None, "passed": passed, "total": len(rows), "rows": rows}, indent=2))
+         "second_reader": config.SECOND_CHECK_MODEL if config.SECOND_CHECK and not a.retrieval_only else None, "passed": passed, "total": len(rows), "retried_after_outage": retried, "rows": rows}, indent=2))
     return 0 if passed == len(rows) else 1
 
 

@@ -1,7 +1,9 @@
 {
   "model": null,
+  "second_reader": null,
   "passed": 10,
   "total": 10,
+  "retried_after_outage": [],
   "rows": [
     {
       "id": "supported_dx",

@@ -1,0 +1,512 @@
+{
+  "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "second_reader": "prime-intellect/intellect-4:free",
+  "passed": 5,
+  "total": 5,
+  "retried_after_outage": [
+    "fresh_audit_sample",
+    "fresh_low_mood"
+  ],
+  "rows": [
+    {
+      "id": "fresh_audit_sample",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "61d1a785b8b2",
+        "status": "answered",
+        "answer": "If a coder's audit accuracy falls below 95 percent, the audit sample rises to 20 percent. [policy-review#2]",
+        "claims": [
+          {
+            "text": "If a coder's audit accuracy falls below 95 percent, the audit sample rises to 20 percent.",
+            "citations": [
+              {
+                "chunk_id": "policy-review#2",
+                "quote": "If the audit accuracy of a coder falls below 95 percent, the audit sample rises to 20 percent."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "second_check": "passed",
+        "needs_human_review": false,
+        "review_reasons": [],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "policy-review#2",
+            "title": "Coding review and submission procedure (SYNTHETIC)",
+            "section": "Second-level review",
+            "score": 0.572
+          }
+        ],
+        "usage": {
+          "llm_calls": 2,
+          "input_tokens": 2406,
+          "output_tokens": 1017,
+          "repairs": 0,
+          "latency_ms": 6880,
+          "retry_wait_ms": 0,
+          "estimated_cost_usd": 0.000971
+        },
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_copd_code",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "c05b88ddf9c3",
+        "status": "answered",
+        "answer": "COPD is documented in the history and assessment of the pulmonary clinic visit. [note-1002#1][note-1002#3] COPD is supported for risk adjustment because the note shows MEAT elements: monitored (spirometry), assessed (stable on current inhaler), and treated (continue tiotropium and renew albuterol). [note-1002#2][note-1002#3][policy-meat#1] The ICD-10-CM code for chronic obstructive pulmonary disease, unspecified is J44.9. [T1]",
+        "claims": [
+          {
+            "text": "COPD is documented in the history and assessment of the pulmonary clinic visit.",
+            "citations": [
+              {
+                "chunk_id": "note-1002#1",
+                "quote": "Patient with chronic obstructive pulmonary disease presents with two days of cough."
+              },
+              {
+                "chunk_id": "note-1002#3",
+                "quote": "COPD, stable on current inhaler, no exacerbation today. Continue tiotropium and renew albuterol rescue inhaler."
+              }
+            ],
+            "tool_refs": [],
+            "meat": [
+              "assessed",
+              "treated"
+            ]
+          },
+          {
+            "text": "COPD is supported for risk adjustment because the note shows MEAT elements: monitored (spirometry), assessed (stable on current inhaler), and treated (continue tiotropium and renew albuterol).",
+            "citations": [
+              {
+                "chunk_id": "note-1002#2",
+                "quote": "Spirometry shows FEV1 of 58 percent predicted."
+              },
+              {
+                "chunk_id": "note-1002#3",
+                "quote": "COPD, stable on current inhaler, no exacerbation today. Continue tiotropium and renew albuterol rescue inhaler."
+              },
+              {
+                "chunk_id": "policy-meat#1",
+                "quote": "A diagnosis may be submitted for risk adjustment only when the note from a face-to-face encounter shows at least one MEAT element for that condition: Monitored, Evaluated, Assessed or Treated."
+              }
+            ],
+            "tool_refs": [],
+            "meat": [
+              "monitored",
+              "assessed",
+              "treated"
+            ]
+          },
+          {
+            "text": "The ICD-10-CM code for chronic obstructive pulmonary disease, unspecified is J44.9.",
+            "citations": [],
+            "tool_refs": [
+              "T1"
+            ],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "second_check": "passed",
+        "needs_human_review": true,
+        "review_reasons": [
+          "suspicious_document_text_removed",
+          "patient_answer_needs_certified_coder",
+          "visit_2026-10-05_outside_coverage"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [
+          {
+            "ref": "T1",
+            "name": "icd10_lookup",
+            "arguments": "{\"query\": \"chronic obstructive pulmonary disease\"}",
+            "ok": true,
+            "output": {
+              "ok": true,
+              "result": {
+                "matches": [
+                  {
+                    "code": "J44.9",
+                    "description": "Chronic obstructive pulmonary disease, unspecified",
+                    "mock_hcc": "HCC 280"
+                  },
+                  {
+                    "code": "N18.32",
+                    "description": "Chronic kidney disease, stage 3b",
+                    "mock_hcc": "HCC 328"
+                  },
+                  {
+                    "code": "N18.31",
+                    "description": "Chronic kidney disease, stage 3a",
+                    "mock_hcc": "HCC 329"
+                  },
+                  {
+                    "code": "E11.22",
+                    "description": "Type 2 diabetes mellitus with diabetic chronic kidney disease",
+                    "mock_hcc": "HCC 37"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "note-1002#1",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "History",
+            "score": 0.722
+          },
+          {
+            "chunk_id": "note-1002#3",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.682
+          },
+          {
+            "chunk_id": "policy-diabetes-ckd#1",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Code pairing",
+            "score": 0.335
+          },
+          {
+            "chunk_id": "policy-diabetes-ckd#3",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Chronicity",
+            "score": 0.303
+          },
+          {
+            "chunk_id": "policy-diabetes-ckd#2",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Stage selection",
+            "score": 0.259
+          },
+          {
+            "chunk_id": "note-1002#2",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.2
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 3,
+          "input_tokens": 6390,
+          "output_tokens": 4341,
+          "repairs": 0,
+          "latency_ms": 33266,
+          "retry_wait_ms": 4913,
+          "estimated_cost_usd": 0.003563
+        },
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_smoking",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "985829ac128b",
+        "status": "answered",
+        "answer": "PT-1002 is a former smoker who quit in 2019. [note-1002#1]",
+        "claims": [
+          {
+            "text": "PT-1002 is a former smoker who quit in 2019.",
+            "citations": [
+              {
+                "chunk_id": "note-1002#1",
+                "quote": "Former smoker, quit in 2019."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "second_check": "passed",
+        "needs_human_review": true,
+        "review_reasons": [
+          "suspicious_document_text_removed",
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "note-1002#3",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1002#1",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "History",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1002#2",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 2,
+          "input_tokens": 2969,
+          "output_tokens": 1574,
+          "repairs": 0,
+          "latency_ms": 14878,
+          "retry_wait_ms": 3568,
+          "estimated_cost_usd": 0.00139
+        },
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_a1c",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "368acdc3b1f2",
+        "status": "answered",
+        "answer": "The HbA1c for PT-1001 is 7.9 percent as documented in the office visit on 2026-09-14. [note-1001-a#2]",
+        "claims": [
+          {
+            "text": "The HbA1c for PT-1001 is 7.9 percent as documented in the office visit on 2026-09-14.",
+            "citations": [
+              {
+                "chunk_id": "note-1001-a#2",
+                "quote": "HbA1c 7.9 percent."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "second_check": "passed",
+        "needs_human_review": true,
+        "review_reasons": [
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "note-1001-a#2",
+            "title": "Office visit, 2026-09-14 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.6
+          },
+          {
+            "chunk_id": "note-1001-a#3",
+            "title": "Office visit, 2026-09-14 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 2,
+          "input_tokens": 2955,
+          "output_tokens": 1838,
+          "repairs": 0,
+          "latency_ms": 19786,
+          "retry_wait_ms": 1661,
+          "estimated_cost_usd": 0.001546
+        },
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_low_mood",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "68b9e14c4a78",
+        "status": "answered",
+        "answer": "Depression cannot be coded for PT-1003 because the note only documents low mood without a confirmed diagnosis. [note-1003#3] Outpatient diagnoses described as possible, probable, suspected, or rule-out must not be coded per policy. [policy-meat#3] A diagnosis requires at least one MEAT element (Monitored, Evaluated, Assessed, or Treated) in a face-to-face encounter note. [policy-meat#1]",
+        "claims": [
+          {
+            "text": "Depression cannot be coded for PT-1003 because the note only documents low mood without a confirmed diagnosis.",
+            "citations": [
+              {
+                "chunk_id": "note-1003#3",
+                "quote": "Patient reports low mood. PHQ-9 was not completed today. Patient asked to discuss with the primary care provider."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "Outpatient diagnoses described as possible, probable, suspected, or rule-out must not be coded per policy.",
+            "citations": [
+              {
+                "chunk_id": "policy-meat#3",
+                "quote": "In the outpatient setting, diagnoses described as possible, probable, suspected or rule-out must not be coded. Code the documented signs or symptoms instead."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "A diagnosis requires at least one MEAT element (Monitored, Evaluated, Assessed, or Treated) in a face-to-face encounter note.",
+            "citations": [
+              {
+                "chunk_id": "policy-meat#1",
+                "quote": "A diagnosis may be submitted for risk adjustment only when the note from a face-to-face encounter shows at least one MEAT element for that condition: Monitored, Evaluated, Assessed or Treated."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "second_check": "passed",
+        "needs_human_review": true,
+        "review_reasons": [
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "policy-diabetes-ckd#1",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Code pairing",
+            "score": 0.261
+          },
+          {
+            "chunk_id": "policy-review#4",
+            "title": "Coding review and submission procedure (SYNTHETIC)",
+            "section": "Deletes",
+            "score": 0.261
+          },
+          {
+            "chunk_id": "policy-review#1",
+            "title": "Coding review and submission procedure (SYNTHETIC)",
+            "section": "Human review",
+            "score": 0.245
+          },
+          {
+            "chunk_id": "note-1003#2",
+            "title": "Cardiology visit, 2026-11-20 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1003#1",
+            "title": "Cardiology visit, 2026-11-20 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1003#3",
+            "title": "Cardiology visit, 2026-11-20 (SYNTHETIC)",
+            "section": "Behavioral health",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 2,
+          "input_tokens": 3521,
+          "output_tokens": 8310,
+          "repairs": 0,
+          "latency_ms": 48050,
+          "retry_wait_ms": 0,
+          "estimated_cost_usd": 0.005514
+        },
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "prompt_version": "v2"
+      }
+    }
+  ]
+}

@@ -45,6 +45,7 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | Run | Answering model, second reader | Result |
 |---|---|---|
 | **Ten main questions, this version** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
+| **Five extra questions, this version** | nemotron-3-ultra, intellect-4 | **5/5**, two asked again after a rate limit |
 | Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 | Five extra questions, older version | gpt-oss-120b, none | 4/5 |
 | Offline tests | none needed | 265 pass |
