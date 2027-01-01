@@ -1,5 +1,7 @@
 # Task 2: Written answers
 
+**Walkthrough video (watch Part 1 before Part 2):** [Part 1: the live app](https://www.loom.com/share/d2837612e27449709cb6cd1e3dbc9ce5), then [Part 2: how it works and results](https://www.loom.com/share/921edddb19574f21a0e58839d9bfe227)
+
 ## 1. Debug it
 
 This really happened in my Task 1 build. In my first live runs, every answer came back as an error, even though the search and the codes were right.

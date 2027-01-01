@@ -1,7 +1,8 @@
 # Task 1: Architecture note
 
 **Live app (hosted on Railway):** [raapid-grounded-qa-production.up.railway.app](https://raapid-grounded-qa-production.up.railway.app)  
-**Code:** [github.com/Kavya67s/raapid-grounded_qa](https://github.com/Kavya67s/raapid-grounded_qa)
+**Code:** [github.com/Kavya67s/raapid-grounded_qa](https://github.com/Kavya67s/raapid-grounded_qa)  
+**Walkthrough video (watch Part 1 before Part 2):** [Part 1: the live app](https://www.loom.com/share/d2837612e27449709cb6cd1e3dbc9ce5), then [Part 2: how it works and results](https://www.loom.com/share/921edddb19574f21a0e58839d9bfe227)
 
 ## What I built
 
@@ -17,7 +18,7 @@ What happens when you ask a question:
 
 ## Why I built it this way
 
-**Splitting the documents.** I split each note by section, because the same words mean different things in a "Problem list" and in an "Assessment and plan". Each part has up to 90 words, so the proof is a few lines and not a full page. The model gets at most 900 words. For a very long chart, I would read one visit at a time and then join the results.
+**Splitting the documents.** I split each note by section, because the same words mean different things in a "Problem list" and in an "Assessment and plan". Each part has up to 90 words, so the proof is a few lines and not a full page. If a section is longer than that, the next part repeats the last sentence, so a fact is not cut in half. The model gets at most 900 words. For a very long chart, I would read one visit at a time and then join the results.
 
 **Simple search.** I used TF-IDF, which matches words. There are only 30 parts, and I can explain every result. The weak side is that it does not understand meaning. For example, it cannot connect "beta blocker" with carvedilol. So if a search for a patient finds nothing, the model gets the main sections of that patient's notes. I tested 24 reworded questions. The right part was found 23 times, and came first 15 times. This was after I added some everyday words, such as "phone visit". For bigger data I would add embeddings.
 
@@ -76,8 +77,10 @@ On the main questions, one answer took about 22 seconds and used about 5,900 inp
 - A list can miss something. The filter for hidden instructions only knows obvious wording, and it also removes the text after it in that section.
 - The HCC numbers need checking against CMS. MEAT is an industry habit, not a CMS rule.
 
-## Next steps at RAAPID
+## How I would take this to production at RAAPID
 
-1. Get about 200 de-identified charts labelled by coders, and agree on how many wrong codes are acceptable.
-2. Add embeddings, access control per patient, and the current CMS-HCC tables.
-3. Build a review screen where each coder decision becomes new test data.
+1. **Test first.** Get about 200 de-identified charts labelled by coders, and agree on how many wrong codes are acceptable.
+2. **Make it safe.** Sign a BAA, and add company login, access control per patient, encryption and audit logs.
+3. **Make it scale.** Add embeddings, the current CMS-HCC tables, and a queue for large volumes.
+4. **Keep the coder in control.** Build a review screen where the coder accepts or rejects each code. Each decision becomes new test data.
+5. **Watch it.** Track speed, cost, retries and how often coders reject an answer. Run the tests again after every change.

@@ -6,10 +6,10 @@ This is my submission for the RAAPID Applied AI Engineer assignment.
 
 It is hosted on Railway, so you can try it in your browser without installing anything. Click an example question, or type your own. A new answer usually takes 20 to 40 seconds.
 
-**Walkthrough video (two parts, please watch both):**
+**Walkthrough video: two parts. Please watch Part 1 before Part 2.**
 
-- [Part 1: the live app (4:26)](https://www.loom.com/share/d2837612e27449709cb6cd1e3dbc9ce5)
-- [Part 2: how it works, results and Task 2 (4:12)](https://www.loom.com/share/921edddb19574f21a0e58839d9bfe227)
+1. [Part 1: the live app (4:26)](https://www.loom.com/share/d2837612e27449709cb6cd1e3dbc9ce5)
+2. [Part 2: how it works, results and Task 2 (4:12)](https://www.loom.com/share/921edddb19574f21a0e58839d9bfe227)
 
 My written answers: [architecture note](docs/architecture_note.pdf) and [Task 2](docs/task2_answers.pdf).
 
