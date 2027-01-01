@@ -43,7 +43,7 @@ python -m app.cli --pretty "What is the recommended starting dose of apixaban fo
 
 The second question is not covered by the documents, so the service should refuse. Remove `--pretty` to see the full JSON.
 
-To see what happens when a tool is down:
+To see what happens when a tool is down (this can take one or two minutes, because the model keeps trying):
 
 ```bash
 SIMULATE_TOOL_TIMEOUT=icd10_lookup python -m app.cli --pretty "Which ICD-10 code fits the COPD of PT-1002?"
