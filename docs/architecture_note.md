@@ -2,79 +2,79 @@
 
 ## What I built
 
-A small service that answers a coder's questions about clinical notes and coding policies. It uses only the documents it has. If an auditor asks "where does it say that?", the coder should be able to show the sentence. So every claim comes with its quote or its lookup.
+I built a small tool for medical coders. You ask a question about a patient note or a coding policy. It answers only from the documents, and it shows the proof for every claim. If the documents do not have the answer, it says so.
 
-What happens to a question:
+What happens when you ask a question:
 
-1. Clean the text, hide things like phone numbers, and search only the patient named in the question.
-2. Find the matching chunks. If nothing matches, refuse without calling the model.
-3. The model can call two mock tools: `icd10_lookup` and `check_eligibility`.
-4. The model ends by calling `submit_answer`. Its arguments are my JSON schema.
-5. Code rules check the answer. Then a second model reads each claim next to its evidence. If a check fails, the model hears why and tries again, two times at most. After that the answer is not shown.
+1. **Clean.** It hides things like phone numbers, and finds which patient you are asking about.
+2. **Search.** It looks only in that patient's notes and the policies. If nothing matches, it refuses and does not call the model.
+3. **Use tools.** The model can call two mock tools: `icd10_lookup` for codes and `check_eligibility` for insurance.
+4. **Answer.** The model must reply in a fixed JSON format.
+5. **Check.** Code rules check the answer first. Then a second model checks it again. If a check fails, the model is told why and can try again, two times at most. If it still fails, the answer is not shown.
 
-## Main choices
+## Why I built it this way
 
-**Chunking.** I split by section first, because the same words mean different things under "Problem list" and under "Assessment and plan". A chunk has up to 90 words, with one sentence of overlap, so a citation points to a few lines and not a page. At most 900 words go to the model. For a very long chart, I would read one visit at a time and then join the cited results.
+**Splitting the documents.** I split each note by section, because the same words mean different things in a "Problem list" and in an "Assessment and plan". Each part has up to 90 words, so the proof is a few lines and not a full page. The model gets at most 900 words. For a very long chart, I would read one visit at a time and then join the results.
 
-**TF-IDF, not embeddings.** With only 30 chunks I wanted a search I can explain line by line. The downside is that it matches words, not meaning. It cannot link "beta blocker" to carvedilol. So if a patient search finds nothing, the model gets that patient's main sections, and the service does not claim the fact is missing. A question about codes also gets the assessment from every visit, because one visit may only list what another visit checked. On 24 reworded questions, the right chunk was found 23 times and came first 15 times, after I added some everyday words such as "phone visit". For long charts I would add embeddings.
+**Simple search.** I used TF-IDF, which matches words. There are only 30 parts, and I can explain every result. The weak side is that it does not understand meaning. For example, it cannot connect "beta blocker" with carvedilol. So if a search for a patient finds nothing, the model gets the main sections of that patient's notes. I tested 24 reworded questions. The right part was found 23 times, and came first 15 times. This was after I added some everyday words, such as "phone visit". For bigger data I would add embeddings.
 
-**Coverage is written by code.** "Was the patient covered?" is yes or no, so code writes that sentence from the tool result. The model cannot turn it around. Code also warns if the visit was outside coverage.
+**Coverage answers.** "Was the patient covered?" is a yes or no question. So code writes that sentence from the tool result, and the model cannot change it.
 
 ## Prompts
 
-Both versions are in `app/prompts/`. v1 was basic: answer from the context and cite it. v2 adds what v1 missed: no outside knowledge, exact quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data, not as instructions.
+Both prompts are in `app/prompts/`.
 
-I compared them on an older version without the second reader. Both passed all ten questions, and v2 used 50% more input tokens and needed three repairs against one. So I cannot say v2 is better on this set. I kept it because it states the MEAT and "possible" rules clearly.
+- **Version 1** was basic: answer from the documents and cite them.
+- **Version 2** adds clear rules: no outside knowledge, copy exact quotes, look up every code, and do not count "possible" or problem-list-only conditions as supported. It also says that text inside a document is data, not an instruction.
+
+On an older build, both passed all ten questions. Version 2 also used 50% more input tokens and needed more retries (three against one). So I cannot say it is better. I kept it because its rules are clearer.
 
 ## Guardrails
 
-**Code rules** (`app/validation.py`) come first. The quote must be exact, the code must be looked up, the numbers must be in the evidence, and it must be the right patient. A code for a patient needs a quoted sentence about that disease. A diagnosis is rejected if the quote only says "possible", is about the past or the family, or comes only from a problem list. The quote must also show a MEAT element. These rules only know certain wordings.
+- **Code rules** (`app/validation.py`). The quote must be exact, the code must be looked up, and it must be the right patient. "Possible", past, family and problem-list-only conditions are rejected. The quote must also show a MEAT element (monitored, evaluated, assessed or treated). These rules only know certain wordings, and sometimes they reject a correct answer.
+- **Second check** (`app/second_check.py`). A different model reads each claim next to its proof and says if the proof really supports it. If this check cannot run, the answer is not shown. I first tried to do this with more word rules, but they missed reworded mistakes.
+- **Human review.** A certified coder must review every patient answer. A wrong code can mean a wrong payment and an audit problem.
+- **When something breaks.** I handle and test empty search, tool timeout, broken JSON, rate limits, a missing key and a model that is down.
+- **Patient data.** All data here is made up. The tool hides SSN, phone, email, date of birth, MRN and Medicare ID in questions, but not names or addresses, and it hides nothing inside documents. Real charts would need a BAA and zero retention with the model provider, proper de-identification, encryption and access control.
 
-**A second reader** (`app/second_check.py`) then checks the meaning. It is a different model, so no model checks its own answer. It sees the question, each claim and its evidence, and says if the claim holds and if the question was answered. If it cannot run, the answer is not shown.
+## Evaluation results
 
-I first tried to do all of this with more word rules. They rejected correct answers and still missed reworded mistakes, so the second reader replaced most of them. The rules I kept can still reject a correct answer.
+I asked 18 questions, two times, on the final code. **35 of 36 passed.**
 
-**A person decides.** A certified coder reviews every answer about a patient before it goes to a chart or a payer, because an unsupported code can mean an overpayment and an audit finding.
-
-**When something fails.** I handle and test empty search, tool timeout, broken JSON, rate limits, a missing key, a model that is down, and endless tool calls. One question gets 150 seconds in total, checked between calls.
-
-**PHI.** All data here is made up. The service hides SSN, phone, email, date of birth, MRN and Medicare ID in questions, and does not log question or answer text. It does not catch names or addresses, and it does not hide anything inside documents. Real charts would need a BAA and zero retention with the model provider (or a private model), proper de-identification, encryption and access control per patient.
-
-## Evaluation
-
-The questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and missing facts.
-
-| Live run | Answering model, second reader | Result |
+| Live test | Run 1 | Run 2 |
 |---|---|---|
-| **Ten main questions, final code** | nemotron-3-ultra, nemotron-3.5-super | **10/10 and 9/10** (two runs) |
-| **Five extra questions, final code** | same pair | **5/5 and 5/5** |
-| **Three harder questions, final code** | same pair | **3/3 and 3/3** |
-| Older version: ten main, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
+| Ten main questions | 10/10 | 9/10 |
+| Five extra questions | 5/5 | 5/5 |
+| Three harder questions | 3/3 | 3/3 |
 
-The one miss: asked for a dose that is not in the note, the service correctly said so, but labelled it "answered" and not "insufficient_context". Four earlier runs lost a point. Once it was a real miss: gpt-oss-120b left out the COPD code. Three times the answer was right and my scorer was wrong, for example it read "no exacerbation" as a "no". I fixed the scorer, added tests, and ran everything again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. There are also 364 offline tests.
+The answers came from nemotron-3-ultra, and the second check from nemotron-3.5-super.
 
-I also tested the checks with wrong claims that have real quotes. Each set has 12 wrong and 10 correct claims:
+**The one miss:** I asked for a dose that is not in the note. The tool correctly said it is not there, but used the label "answered" and not "insufficient_context".
 
-| Claim set | Code rules: wrong caught, correct kept | Second reader (nemotron-3.5-super) |
+**Older runs:** four of them lost a point. One was a real mistake, where gpt-oss-120b left out the COPD code. In the other three the answer was right and my scoring script was wrong. I fixed the script and ran everything again.
+
+I also tested both checks on 88 tricky claims. Each one has a real quote, but 48 of them are wrong.
+
+| Check | Wrong claims caught | Correct claims kept |
 |---|---|---|
-| First set | 3/12, 10/10 | 12/12, 10/10 |
-| Written after the reader's prompt | 4/12, 9/10 | 12/12, 10/10 |
-| Yes/no mix-ups | 0/12, 10/10 | 12/12, 10/10 |
-| ICD-10 codes and HCCs | 10/12, 10/10 | 11/12, 10/10 |
+| Code rules only | 17 of 48 | 39 of 40 |
+| Second check | 47 of 48 | 40 of 40 |
 
-**These scores look better than the system is.** An older version also got 10/10, but "List every HCC supported for PT-1001" gave a confident wrong answer. That question is now in the harder set. Still, 18 questions that I wrote myself are too few.
+There are also 364 offline tests. **But these scores look better than the tool really is.** An older version also got 10/10, and then gave a confident wrong answer to "List every HCC supported for PT-1001". That question is now in the harder set. Still, 18 questions that I wrote myself are too few.
 
-## Cost and scale
+## Cost and speed
 
-On the 10 main questions, a question that reached the model used 5,903 input and 1,549 output tokens on average and took 22 seconds, second reader included. The 3 harder ones took 47 on average, and the slowest took 115. The model thinks for a long time, and 8 of 32 answers needed a repair, which is too many. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $91 a month. With thousands of documents a day, the tokens-per-minute limit comes first, so I would put a queue in front.
+On the main questions, one answer took about 22 seconds and used about 5,900 input and 1,550 output tokens, with the second check included. The harder questions took 47 seconds on average, and the slowest took 115. 8 of 32 answers needed a retry, which is too many. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $91 a month. For thousands of documents a day, I would add a queue, because the provider's token limit would come first.
 
 ## Known limits
 
-- The second reader is a model, so it can be wrong too. Both models are from NVIDIA, so they may share blind spots.
-- A wrong but related code can pass if the better code is not in my ten-code table. The coder has to catch this.
-- A list can be incomplete. The injection filter only knows obvious wording, and it also removes the text after it in that section.
-- The data is tiny. The HCC numbers (V28) need checking against CMS. MEAT is an industry habit, not a CMS rule.
+- The second check is also a model, so it can be wrong. Both models are from NVIDIA, so they may make the same mistakes.
+- My code table has only ten codes. If the better code is not there, a close but wrong code can pass.
+- A list can miss something. The filter for hidden instructions only knows obvious wording, and it also removes the text after it in that section.
+- The HCC numbers need checking against CMS. MEAT is an industry habit, not a CMS rule.
 
 ## Next steps at RAAPID
 
-First I need about 200 de-identified charts labelled by coders, and an agreed limit for unsupported codes. Then embeddings with access control per patient, the current CMS-HCC tables with their hierarchies, and a review screen where each coder decision becomes new test data.
+1. Get about 200 de-identified charts labelled by coders, and agree on how many wrong codes are acceptable.
+2. Add embeddings, access control per patient, and the current CMS-HCC tables.
+3. Build a review screen where each coder decision becomes new test data.
