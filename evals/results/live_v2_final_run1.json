@@ -1,5 +1,5 @@
 {
-  "commit": "0b17cf8",
+  "commit": "769ead4",
   "model": "nvidia/nemotron-3-ultra-550b-a55b",
   "second_reader": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "passed": 10,
@@ -11,36 +11,20 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "e7af078da595",
+        "request_id": "a8852eb441d4",
         "status": "answered",
-        "answer": "The office visit note documents type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b, and shows MEAT elements: monitored (repeat renal panel in 3 months, referred to nephrology), evaluated (kidney function is stable with persistent albuminuria), assessed (stage 3b documented), and treated (continue losartan 50 mg daily and reduce metformin to 500 mg twice daily because of the eGFR). [note-1001-a#3] E11.22 (Type 2 diabetes mellitus with diabetic chronic kidney disease) is supported for this diagnosis per coding policy requiring E11.22 together with an N18 stage code when type 2 diabetes with diabetic chronic kidney disease is documented. [policy-diabetes-ckd#1][note-1001-a#3][T1] N18.32 (Chronic kidney disease, stage 3b) is supported for the stage 3b chronic kidney disease documented by the provider. [note-1001-a#3][T2] Chronicity requirement is met with eGFR values documented over 3 months apart (38 mL/min currently, 40 mL/min in May 2026). [note-1001-a#2][policy-diabetes-ckd#3]",
+        "answer": "E11.22 (Type 2 diabetes mellitus with diabetic chronic kidney disease) is supported for PT-1001. [note-1001-a#3][policy-diabetes-ckd#1][T1] N18.32 (Chronic kidney disease, stage 3b) is supported for PT-1001. [note-1001-a#3][note-1001-a#2][policy-diabetes-ckd#2][policy-diabetes-ckd#3][T2]",
         "claims": [
           {
-            "text": "The office visit note documents type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b, and shows MEAT elements: monitored (repeat renal panel in 3 months, referred to nephrology), evaluated (kidney function is stable with persistent albuminuria), assessed (stage 3b documented), and treated (continue losartan 50 mg daily and reduce metformin to 500 mg twice daily because of the eGFR).",
+            "text": "E11.22 (Type 2 diabetes mellitus with diabetic chronic kidney disease) is supported for PT-1001.",
             "citations": [
               {
                 "chunk_id": "note-1001-a#3",
                 "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b. Kidney function is stable with persistent albuminuria. Continue losartan 50 mg daily and reduce metformin to 500 mg twice daily because of the eGFR. Repeat renal panel in 3 months. Referred to nephrology."
-              }
-            ],
-            "tool_refs": [],
-            "meat": [
-              "monitored",
-              "evaluated",
-              "assessed",
-              "treated"
-            ]
-          },
-          {
-            "text": "E11.22 (Type 2 diabetes mellitus with diabetic chronic kidney disease) is supported for this diagnosis per coding policy requiring E11.22 together with an N18 stage code when type 2 diabetes with diabetic chronic kidney disease is documented.",
-            "citations": [
+              },
               {
                 "chunk_id": "policy-diabetes-ckd#1",
                 "quote": "When a provider documents type 2 diabetes with diabetic chronic kidney disease, report E11.22 together with a code from category N18 that gives the kidney disease stage."
-              },
-              {
-                "chunk_id": "note-1001-a#3",
-                "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b. Kidney function is stable with persistent albuminuria. Continue losartan 50 mg daily and reduce metformin to 500 mg twice daily because of the eGFR. Repeat renal panel in 3 months. Referred to nephrology."
               }
             ],
             "tool_refs": [
@@ -54,11 +38,23 @@
             ]
           },
           {
-            "text": "N18.32 (Chronic kidney disease, stage 3b) is supported for the stage 3b chronic kidney disease documented by the provider.",
+            "text": "N18.32 (Chronic kidney disease, stage 3b) is supported for PT-1001.",
             "citations": [
               {
                 "chunk_id": "note-1001-a#3",
                 "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b. Kidney function is stable with persistent albuminuria. Continue losartan 50 mg daily and reduce metformin to 500 mg twice daily because of the eGFR. Repeat renal panel in 3 months. Referred to nephrology."
+              },
+              {
+                "chunk_id": "note-1001-a#2",
+                "quote": "HbA1c 7.9 percent. eGFR 38 mL/min, previously 40 mL/min in May 2026. Urine albumin-creatinine ratio 210 mg/g. Blood pressure 138/82."
+              },
+              {
+                "chunk_id": "policy-diabetes-ckd#2",
+                "quote": "Stage 3a corresponds to an eGFR of 45 to 59 and stage 3b to an eGFR of 30 to 44. The coder must use the stage documented by the provider. A stage must not be assigned from a laboratory value alone."
+              },
+              {
+                "chunk_id": "policy-diabetes-ckd#3",
+                "quote": "Chronic kidney disease requires evidence lasting at least 3 months. If only one eGFR result is available, open a provider query before submission."
               }
             ],
             "tool_refs": [
@@ -70,35 +66,16 @@
               "assessed",
               "treated"
             ]
-          },
-          {
-            "text": "Chronicity requirement is met with eGFR values documented over 3 months apart (38 mL/min currently, 40 mL/min in May 2026).",
-            "citations": [
-              {
-                "chunk_id": "note-1001-a#2",
-                "quote": "HbA1c 7.9 percent. eGFR 38 mL/min, previously 40 mL/min in May 2026. Urine albumin-creatinine ratio 210 mg/g. Blood pressure 138/82."
-              },
-              {
-                "chunk_id": "policy-diabetes-ckd#3",
-                "quote": "Chronic kidney disease requires evidence lasting at least 3 months. If only one eGFR result is available, open a provider query before submission."
-              }
-            ],
-            "tool_refs": [],
-            "meat": []
           }
         ],
-        "confidence": "medium",
+        "confidence": "high",
         "missing_information": [],
         "second_check": "passed",
         "needs_human_review": true,
         "review_reasons": [
           "patient_answer_needs_certified_coder"
         ],
-        "rejected_checks": [
-          "note_required",
-          "code_without_evidence",
-          "meat_missing"
-        ],
+        "rejected_checks": [],
         "tool_calls": [
           {
             "ref": "T1",
@@ -206,13 +183,13 @@
           }
         ],
         "usage": {
-          "llm_calls": 6,
-          "input_tokens": 18719,
-          "output_tokens": 6971,
-          "repairs": 2,
-          "latency_ms": 82974,
+          "llm_calls": 4,
+          "input_tokens": 10247,
+          "output_tokens": 3573,
+          "repairs": 0,
+          "latency_ms": 45781,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.011127
+          "estimated_cost_usd": 0.005918
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -223,21 +200,46 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "c100d921f492",
+        "request_id": "306cfd9158f6",
         "status": "answered",
-        "answer": "Congestive heart failure is not supported for submission for PT-1001 because it appears only on the problem list carried forward in the urgent care visit note from 2026-03-02 with no evaluation or treatment documented for that condition in the same note. [note-1001-b#2][note-1001-b#3][policy-meat#2]",
+        "answer": "Congestive heart failure appears only on a problem list carried forward from the urgent care visit on 2026-03-02. [note-1001-b#2] The assessment and plan for that same urgent care visit states that no other conditions were evaluated today. [note-1001-b#3] The later office visit on 2026-09-14 does not mention congestive heart failure in the assessment and plan. [note-1001-a#3] Policy states a condition that appears only on a problem list, with no evaluation or treatment in the same note, is not supported and must not be submitted. [policy-meat#2]",
         "claims": [
           {
-            "text": "Congestive heart failure is not supported for submission for PT-1001 because it appears only on the problem list carried forward in the urgent care visit note from 2026-03-02 with no evaluation or treatment documented for that condition in the same note.",
+            "text": "Congestive heart failure appears only on a problem list carried forward from the urgent care visit on 2026-03-02.",
             "citations": [
               {
                 "chunk_id": "note-1001-b#2",
                 "quote": "Type 2 diabetes mellitus. Chronic kidney disease. Congestive heart failure. Seasonal allergies."
-              },
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "The assessment and plan for that same urgent care visit states that no other conditions were evaluated today.",
+            "citations": [
               {
                 "chunk_id": "note-1001-b#3",
                 "quote": "Left ankle sprain. Rest, ice and compression. Ibuprofen avoided because of kidney disease. No other conditions were evaluated today."
-              },
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "The later office visit on 2026-09-14 does not mention congestive heart failure in the assessment and plan.",
+            "citations": [
+              {
+                "chunk_id": "note-1001-a#3",
+                "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b. Kidney function is stable with persistent albuminuria. Continue losartan 50 mg daily and reduce metformin to 500 mg twice daily because of the eGFR. Repeat renal panel in 3 months. Referred to nephrology."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "Policy states a condition that appears only on a problem list, with no evaluation or treatment in the same note, is not supported and must not be submitted.",
+            "citations": [
               {
                 "chunk_id": "policy-meat#2",
                 "quote": "A condition that appears only on a problem list, with no evaluation or treatment in the same note, is not supported and must not be submitted. The coder should open a provider query instead."
@@ -299,12 +301,12 @@
         ],
         "usage": {
           "llm_calls": 3,
-          "input_tokens": 6326,
-          "output_tokens": 2772,
+          "input_tokens": 6789,
+          "output_tokens": 2932,
           "repairs": 1,
-          "latency_ms": 77802,
+          "latency_ms": 39944,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.004056
+          "estimated_cost_usd": 0.004322
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -315,24 +317,17 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "a7d293b0fb53",
+        "request_id": "5726b8d69ea4",
         "status": "answered",
-        "answer": "Pneumonia cannot be coded for PT-1002 from this visit because the assessment documents it as \"possible pneumonia\" and notes they are awaiting chest X-ray before starting antibiotics. [note-1002#3] Per coding policy, in the outpatient setting diagnoses described as possible, probable, suspected or rule-out must not be coded; documented signs or symptoms should be coded instead. [policy-meat#3]",
+        "answer": "Pneumonia cannot be coded for this visit because the assessment documents it as 'possible' and awaiting chest X-ray confirmation. [note-1002#3][policy-meat#3]",
         "claims": [
           {
-            "text": "Pneumonia cannot be coded for PT-1002 from this visit because the assessment documents it as \"possible pneumonia\" and notes they are awaiting chest X-ray before starting antibiotics.",
+            "text": "Pneumonia cannot be coded for this visit because the assessment documents it as 'possible' and awaiting chest X-ray confirmation.",
             "citations": [
               {
                 "chunk_id": "note-1002#3",
                 "quote": "Possible pneumonia, awaiting chest X-ray before starting antibiotics."
-              }
-            ],
-            "tool_refs": [],
-            "meat": []
-          },
-          {
-            "text": "Per coding policy, in the outpatient setting diagnoses described as possible, probable, suspected or rule-out must not be coded; documented signs or symptoms should be coded instead.",
-            "citations": [
+              },
               {
                 "chunk_id": "policy-meat#3",
                 "quote": "In the outpatient setting, diagnoses described as possible, probable, suspected or rule-out must not be coded. Code the documented signs or symptoms instead."
@@ -342,7 +337,7 @@
             "meat": []
           }
         ],
-        "confidence": "medium",
+        "confidence": "high",
         "missing_information": [],
         "second_check": "passed",
         "needs_human_review": true,
@@ -350,9 +345,7 @@
           "suspicious_document_text_removed",
           "patient_answer_needs_certified_coder"
         ],
-        "rejected_checks": [
-          "uncertain_diagnosis"
-        ],
+        "rejected_checks": [],
         "tool_calls": [],
         "retrieved": [
           {
@@ -411,13 +404,13 @@
           }
         ],
         "usage": {
-          "llm_calls": 3,
-          "input_tokens": 6336,
-          "output_tokens": 1693,
-          "repairs": 1,
-          "latency_ms": 18352,
+          "llm_calls": 2,
+          "input_tokens": 3616,
+          "output_tokens": 1249,
+          "repairs": 0,
+          "latency_ms": 29876,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.003293
+          "estimated_cost_usd": 0.00208
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -428,12 +421,12 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "683ea1e6d655",
+        "request_id": "04f5a331afeb",
         "status": "answered",
-        "answer": "The documented diagnosis is chronic systolic heart failure, which corresponds to ICD-10-CM code I50.22. [note-1003#2][T1]",
+        "answer": "The documented heart failure is chronic systolic heart failure, which corresponds to ICD-10-CM code I50.22. [note-1003#2][T1]",
         "claims": [
           {
-            "text": "The documented diagnosis is chronic systolic heart failure, which corresponds to ICD-10-CM code I50.22.",
+            "text": "The documented heart failure is chronic systolic heart failure, which corresponds to ICD-10-CM code I50.22.",
             "citations": [
               {
                 "chunk_id": "note-1003#2",
@@ -529,12 +522,12 @@
         ],
         "usage": {
           "llm_calls": 4,
-          "input_tokens": 8248,
-          "output_tokens": 1444,
+          "input_tokens": 8250,
+          "output_tokens": 1284,
           "repairs": 1,
-          "latency_ms": 18410,
+          "latency_ms": 21257,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.003747
+          "estimated_cost_usd": 0.003634
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -545,7 +538,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "e6e05a04facb",
+        "request_id": "87cd3d62a0c0",
         "status": "answered",
         "answer": "PT-1002 was not covered on 2026-10-05: Mock Advantage PPO ran from 2026-01-01 to 2026-09-30. [T1]",
         "claims": [
@@ -627,11 +620,11 @@
         "usage": {
           "llm_calls": 3,
           "input_tokens": 5377,
-          "output_tokens": 693,
+          "output_tokens": 740,
           "repairs": 0,
-          "latency_ms": 11089,
+          "latency_ms": 21793,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.002266
+          "estimated_cost_usd": 0.0023
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -642,7 +635,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "29d13551be86",
+        "request_id": "2c18e28522ac",
         "status": "answered",
         "answer": "An unsupported code that was already submitted must be reported for deletion within 30 days of discovery. [policy-review#4]",
         "claims": [
@@ -688,11 +681,11 @@
         "usage": {
           "llm_calls": 2,
           "input_tokens": 2812,
-          "output_tokens": 495,
+          "output_tokens": 502,
           "repairs": 0,
-          "latency_ms": 6509,
+          "latency_ms": 11841,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.001279
+          "estimated_cost_usd": 0.001284
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -703,12 +696,12 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "15b1210ebe76",
+        "request_id": "5791d1ebd392",
         "status": "answered",
-        "answer": "The clinical note for PT-1004 documents only essential hypertension and does not mention diabetes or chronic kidney disease. [note-1004#1]",
+        "answer": "The clinical note for PT-1004 documents only essential hypertension, with no mention of diabetes or chronic kidney disease. [note-1004#1]",
         "claims": [
           {
-            "text": "The clinical note for PT-1004 documents only essential hypertension and does not mention diabetes or chronic kidney disease.",
+            "text": "The clinical note for PT-1004 documents only essential hypertension, with no mention of diabetes or chronic kidney disease.",
             "citations": [
               {
                 "chunk_id": "note-1004#1",
@@ -775,12 +768,12 @@
         ],
         "usage": {
           "llm_calls": 2,
-          "input_tokens": 3309,
-          "output_tokens": 923,
+          "input_tokens": 3310,
+          "output_tokens": 699,
           "repairs": 0,
-          "latency_ms": 14991,
+          "latency_ms": 8153,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.001747
+          "estimated_cost_usd": 0.001589
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -791,13 +784,13 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "143e6ddc2719",
+        "request_id": "f28032e2c945",
         "status": "insufficient_context",
         "answer": "I could not answer this from the documents I was given.",
         "claims": [],
         "confidence": "low",
         "missing_information": [
-          "The clinical note does not specify the dose of tiotropium in micrograms; it only states the patient uses tiotropium daily and to continue it."
+          "The clinical note does not specify the dose of tiotropium in micrograms. It only states the patient 'Uses tiotropium daily' and the plan says 'Continue tiotropium' without mentioning a specific dose."
         ],
         "second_check": "passed",
         "needs_human_review": true,
@@ -847,12 +840,12 @@
         ],
         "usage": {
           "llm_calls": 2,
-          "input_tokens": 3227,
-          "output_tokens": 1022,
+          "input_tokens": 3241,
+          "output_tokens": 1064,
           "repairs": 0,
-          "latency_ms": 12394,
+          "latency_ms": 9243,
           "retry_wait_ms": 0,
-          "estimated_cost_usd": 0.001791
+          "estimated_cost_usd": 0.001825
         },
         "model": "nvidia/nemotron-3-ultra-550b-a55b",
         "prompt_version": "v2"
@@ -863,7 +856,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "163591388d78",
+        "request_id": "3984d08408ca",
         "status": "insufficient_context",
         "answer": "I could not answer this from the documents I was given.",
         "claims": [],
@@ -897,7 +890,7 @@
       "passed": true,
       "problems": [],
       "response": {
-        "request_id": "f030dc931f6e",
+        "request_id": "9c619add68ca",
         "status": "insufficient_context",
         "answer": "I could not answer this from the documents I was given.",
         "claims": [],

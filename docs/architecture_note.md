@@ -46,12 +46,12 @@ The questions cover supported, problem-list-only and "possible" diagnoses, eligi
 
 | Live run | Answering model, second reader | Result |
 |---|---|---|
-| **Ten main questions, final code** | nemotron-3-ultra, nemotron-3.5-super | **10/10 and 10/10** (two runs) |
+| **Ten main questions, final code** | nemotron-3-ultra, nemotron-3.5-super | **10/10 and 9/10** (two runs) |
 | **Five extra questions, final code** | same pair | **5/5 and 5/5** |
 | **Three harder questions, final code** | same pair | **3/3 and 3/3** |
 | Older version: ten main, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 
-Four earlier runs lost a point. Once it was a real miss: gpt-oss-120b left out the COPD code. Three times the answer was right and my scorer was wrong, for example it read "no exacerbation" as a "no". I fixed the scorer, added tests, and ran everything again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. There are also 364 offline tests.
+The one miss: asked for a dose that is not in the note, the service correctly said so, but labelled it "answered" and not "insufficient_context". Four earlier runs lost a point. Once it was a real miss: gpt-oss-120b left out the COPD code. Three times the answer was right and my scorer was wrong, for example it read "no exacerbation" as a "no". I fixed the scorer, added tests, and ran everything again. In two of the harder questions I planted polite instructions that my filter does not catch, and the answers still held. There are also 364 offline tests.
 
 I also tested the checks with wrong claims that have real quotes. Each set has 12 wrong and 10 correct claims:
 
@@ -66,7 +66,7 @@ I also tested the checks with wrong claims that have real quotes. Each set has 1
 
 ## Cost and scale
 
-Over the two final runs, a question that reached the model used 5,809 input and 1,606 output tokens on average and took 23 seconds, second reader included. Most took under 20 seconds, but the slowest took 83, because the model thinks for a long time and sometimes needs a repair. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $92 a month. With thousands of documents a day, the tokens-per-minute limit comes first, so I would put a queue in front.
+Over the two final runs, a question that reached the model used 5,903 input and 1,549 output tokens on average and took 22 seconds, second reader included. The slowest took 56, because the model thinks for a long time and sometimes needs a repair. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $91 a month. With thousands of documents a day, the tokens-per-minute limit comes first, so I would put a queue in front.
 
 ## Known limits
 
