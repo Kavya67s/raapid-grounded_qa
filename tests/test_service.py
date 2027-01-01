@@ -1017,3 +1017,165 @@ def test_service_passes_its_deadline_to_the_client():
             assert deadline is not None
             return super().chat(messages)
     assert GroundedQA(Recorder(REFUSED)).ask(DOSE_Q).status == "insufficient_context"
+
+
+# ---- The second check must never make a rejected answer look accepted. ----
+
+GOOD_COPD = claim("COPD is supported for PT-1002.", "note-1002#3", COPD_QUOTE, meat=["monitored"])
+
+
+def test_rejected_answer_stays_hidden_when_the_second_reader_then_fails(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    r = GroundedQA(ScriptedLLM(GOOD_COPD, verdicts(False), GOOD_COPD, LLMError("down"), GOOD_COPD, LLMError("down"))).ask(COPD_Q)
+    assert r.status == "error" and not r.claims
+
+
+def test_second_check_does_not_say_passed_after_rejecting(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    r = GroundedQA(ScriptedLLM(*[GOOD_COPD, verdicts(False)] * 3)).ask(COPD_Q)
+    assert r.status == "error" and r.second_check == "rejected"
+
+
+def test_code_only_claim_cannot_hide_possible():
+    reply = claim("J18.9 is supported because the chest X-ray was ordered.", "note-1002#3",
+                  "Possible pneumonia, awaiting chest X-ray before starting antibiotics", ["T1"], ["evaluated"])
+    assert "uncertain_diagnosis" in ask_and_reject("Can pneumonia be coded for PT-1002?", reply, PNEUMONIA)
+
+
+def test_bullets_are_separate_sentences():
+    from app.chunking import split_sentences
+    assert split_sentences("- No heart failure\n- Diabetes with CKD stage 3b\n* Continue\n  losartan daily") == [
+        "• No heart failure", "• Diabetes with CKD stage 3b", "• Continue losartan daily"]
+
+
+def test_bulleted_note_keeps_each_finding_apart():
+    from app.chunking import chunk_document
+    note = chunk_document("doc_id: b\ntype: clinical_note\npatient_id: PT-1001\ntitle: T\n\n## Assessment\n"
+                          "- No heart failure\n- " + ASSESSED + "\n- Continue losartan\n")[0]
+    from app.validation import quoted_sentences
+    assert quoted_sentences(note, ASSESSED) == ["• " + ASSESSED]
+
+
+def test_answer_without_a_second_check_is_not_saved(web, monkeypatch):
+    from app import api
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    monkeypatch.setattr(api, "EXAMPLES", [COPD_Q])
+    web.use(GOOD_COPD, LLMError("down"))
+    assert web.ask(COPD_Q) == 200 and COPD_Q not in api._saved
+
+
+def test_error_text_from_the_provider_is_not_logged(monkeypatch, caplog):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    with caplog.at_level("DEBUG"):
+        GroundedQA(ScriptedLLM(GOOD_COPD, BadGeneration("SECRET ANSWER TEXT"))).ask(COPD_Q)
+    assert "SECRET ANSWER TEXT" not in caplog.text
+
+
+# ---- Patient IDs, codes and messages as people really write them. ----
+
+@pytest.mark.parametrize("text,ids", [
+    ("COPD for patient ID 1002?", {"PT-1002"}), ("Patient: 1002, COPD", {"PT-1002"}), ("pt.1002 COPD", {"PT-1002"}),
+    ("patient no. 1002", {"PT-1002"}), ("PT-10011 COPD", {"PT-10011"}), ("Compare PT-1001 and 1002", {"PT-1001", "PT-1002"}),
+    ("patients 1001, 1002", {"PT-1001", "PT-1002"}), ("PT-1001 and 2026 visits", {"PT-1001"}), ("PT-1001 has HCC 280", {"PT-1001"}),
+])
+def test_patient_id_formats(text, ids):
+    from app.text import patient_ids
+    assert patient_ids(text) == ids
+
+
+def test_code_without_a_dot_still_needs_a_lookup():
+    bad = claim("E1165 is supported for type 2 diabetes mellitus.", "note-1001-a#3", CKD_QUOTE, meat=["assessed"])
+    assert "code_not_looked_up" in ask_and_reject(CKD_Q, bad)
+    assert GroundedQA(ScriptedLLM(LOOKUP, final(text="E1122 is supported."))).ask(CKD_Q).status == "answered"
+
+
+def test_outage_is_not_described_as_a_failed_check():
+    r = GroundedQA(ScriptedLLM(LLMError("down"))).ask(CKD_Q)
+    assert "did not respond" in r.answer and "checks" not in r.answer
+
+
+def test_page_explains_every_review_reason():
+    import re
+    source = (config.ROOT / "app" / "service.py").read_text()
+    page = (config.ROOT / "app" / "static" / "index.html").read_text()
+    names = re.findall(r'(?:reasons|warnings)\.append\("(\w+)"\)', source)
+    assert len(names) > 15 and not [n for n in names if f"  {n}:" not in page]
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("No note documents diabetes for PT-1001.", False),
+    ("The patient has severe lung cancer and should start chemotherapy.", False),
+    ("The PHQ-9 score.", True), ("Whether the patient has depression.", True),
+    ("No note documents the dose of tiotropium.", True), ("The patient has no documented smoking status.", True),
+])
+def test_missing_information_may_not_state_facts(text, ok):
+    reply = final(status="insufficient_context", claims=[], missing_information=[text])
+    r = GroundedQA(ScriptedLLM(*[reply] * 3)).ask("What is the smoking status of PT-1001?")
+    assert r.status == ("insufficient_context" if ok else "error")
+
+
+# ---- Guardrails that could be removed without any test noticing. ----
+
+@pytest.mark.parametrize("reply,rule", [
+    (final(refs=["T9"]), "unknown_tool_ref"),
+    (answer(("Diabetes is supported.", None, None, [], [])), "no_evidence"),
+    (final(status="insufficient_context", missing_information=["The dose."]), "status_mismatch"),
+    (final(claims=[]), "status_mismatch"),
+    (final(status="partial"), "status_mismatch"),
+])
+def test_form_rules(reply, rule):
+    assert rule in ask_and_reject(CKD_Q, reply, LOOKUP)
+
+
+def test_partial_low_confidence_and_negative_policy_answers_are_flagged():
+    r = GroundedQA(ScriptedLLM(LOOKUP, final(status="partial", confidence="low", missing_information=["The dose."]))).ask(CKD_Q)
+    assert {"partly_unsupported", "low_confidence"} <= set(r.review_reasons)
+    r = GroundedQA(ScriptedLLM(claim("Audio-only visits are not acceptable.", "policy-review#3", AUDIO))).ask(
+        "Are audio-only telehealth visits acceptable?")
+    assert r.review_reasons == ["policy_answer_is_negative_check_wording"]
+
+
+def test_unexpected_crash_becomes_an_error_answer():
+    class Broken(ScriptedLLM):
+        def chat(self, *a, **kw):
+            raise RuntimeError("boom")
+    r = GroundedQA(Broken()).ask(CKD_Q)
+    assert r.status == "error" and r.review_reasons[-1] == "internal_error" and "boom" not in r.model_dump_json()
+
+
+def test_error_answers_are_not_saved_and_long_questions_are_refused(web, monkeypatch):
+    from app import api
+    monkeypatch.setattr(api, "EXAMPLES", [DOSE_Q])
+    web.use(LLMError("down"))
+    assert web.ask(DOSE_Q) == 200 and not api._saved
+    assert web.ask("x" * 1001) == 422
+
+
+def test_daily_limit_resets_the_next_day(monkeypatch):
+    from app.limits import Limiter
+    monkeypatch.setattr(config, "PER_VISITOR_PER_DAY", 1)
+    limiter = Limiter()
+    assert limiter.check("a") is None and "today" in limiter.check("a")
+    limiter._day = "2000-01-01"
+    assert limiter.check("a") is None
+
+
+def test_model_client_errors_and_settings(monkeypatch):
+    from app.llm import SetupError
+    for status in (401, 403):
+        client = ChatClient(transport=httpx.MockTransport(lambda _: _http(status)), sleep=lambda _: None)
+        with pytest.raises(SetupError):
+            client.chat([])
+    monkeypatch.setattr(config, "LLM_FALLBACK_MODELS", ["backup"])
+    bodies = []
+
+    def handler(request):
+        bodies.append(json.loads(request.content))
+        return _http(404) if len(bodies) == 1 else _http(200, json={"choices": [{"message": {"content": "ok"}}]})
+    assert ChatClient(transport=httpx.MockTransport(handler), sleep=lambda _: None).chat([])[1]["model"] == "backup"
+    assert all(b["temperature"] == 0 for b in bodies)
+
+
+def test_prompt_v2_keeps_its_main_rules():
+    text = (config.ROOT / "app" / "prompts" / "v2.txt").read_text()
+    assert "Use no outside knowledge" in text

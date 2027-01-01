@@ -24,6 +24,7 @@ from .wording import (COVERAGE, MEAT_CUES, MUST, NEED_NOT, NEGATION, NOT_CURRENT
 
 DOTTED_CODE = re.compile(r"\b[A-TV-Z]\d[0-9A-Z]\.[0-9A-Z]{1,4}\b", re.I)
 SHORT_CODE = re.compile(r"\b(?!V2[48]\b)[A-TV-Z]\d\d\b(?!\.\w)")  # I10, N18; not the V24/V28 model names
+UNDOTTED = re.compile(r"\b([A-TV-Z]\d\d)(\d{1,4})\b")                 # E1122 means E11.22
 # Rules that only guess from shared words. The second reader may overrule these, not the others.
 GUESSES = {"off_subject", "false_absence", "denial_contradicted", "detail_not_in_quote", "number_only_in_denial"}
 FILLER = set("not no only appear cannot must so since".split())   # in a "no", these are not its subject
@@ -33,6 +34,7 @@ WORD_NUMBERS = {w: str(n) for n, w in enumerate(
 
 
 def find_codes(text: str) -> set[str]:
+    text = UNDOTTED.sub(r"\1.\2", text)
     return {c.upper() for c in DOTTED_CODE.findall(text)} | set(SHORT_CODE.findall(text))
 
 
@@ -349,6 +351,17 @@ def dates_in(text: str) -> set[str]:
     return found
 
 
+def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
+    """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
+    if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I):
+        return not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item)
+    topic = set(tokenize(PATIENT_RE.sub(" ", item))) - TASK_TERMS - CHART_TERMS - FILLER
+    return bool(NEGATION.search(item) and topic) and any(
+        topic <= set(tokenize(part)) and not any(p.search(part) for p in (NEGATION, UNCERTAIN, NOT_CURRENT))
+        for c in chunks.values() if c.doc_type == "clinical_note" and not WEAK_SECTION.search(c.section)
+        for s in split_sentences(c.text) for part in findings(c, s))
+
+
 def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[ToolCall],
                     patient: str | None, query: str = "") -> list[str]:
     """Return readable problems; an empty list means every rule passed."""
@@ -371,6 +384,9 @@ def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[Tool
                 or find_numbers(item) - find_numbers(sources)):
             problems.append("[missing_info_unsourced] missing_information contains a patient, code or number "
                             "that appears in no source.")
+        elif patient and states_a_fact(item, chunks):
+            problems.append("[missing_info_states_fact] missing_information must only name what is missing. "
+                            "Put facts in claims, with evidence.")
     asked_dates = dates_in(query)
     facts = []
     for n, claim in enumerate(ans.claims, 1):

@@ -25,8 +25,13 @@ class Chunk:
     core: bool = False     # a standard that applies to every patient question
 
 
+BULLET = re.compile(r"(?m)^\s*(?:[-*•]|\d{1,2}[.)])\s+")
+
+
 def split_sentences(text: str) -> list[str]:
-    return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", " ".join(text.split())) if s]
+    """Each bullet is its own sentence, so a "no" in one bullet cannot change the meaning of the next."""
+    flat = " ".join(BULLET.sub("\n• ", text).split())
+    return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])|\s+(?=• )", flat) if s]
 
 
 def pack_sentences(sentences: list[str], max_words: int, overlap: int) -> list[str]:

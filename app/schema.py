@@ -75,7 +75,7 @@ class ServiceResponse(Strict):
     claims: list[Claim]
     confidence: Literal["high", "medium", "low"]
     missing_information: list[str]
-    second_check: Literal["passed", "unavailable", "not_run"]   # did a second model agree?
+    second_check: Literal["passed", "rejected", "unavailable", "not_run"]   # did a second model agree?
     needs_human_review: bool
     review_reasons: list[str]
     rejected_checks: list[str]     # rules that earlier drafts of this answer failed

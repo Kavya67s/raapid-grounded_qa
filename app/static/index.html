@@ -64,6 +64,10 @@ const REASONS = {
   checks_disagree: "Our two checks did not agree on this answer, so compare it with the quotes.",
   some_documents_left_out: "The chart was too long to read in full, so the answer may be incomplete.",
   second_check_unavailable: "The second check could not run, so read the quotes with extra care.",
+  model_unavailable: "The free language model is busy or has reached its limit.",
+  service_not_configured: "The service has no working model key.",
+  internal_error: "Something went wrong in the service.",
+  coverage_could_not_be_checked: "Coverage on the visit date could not be checked.",
   tool_failure: "A lookup failed, so something could not be verified.",
   suspicious_document_text_removed: "A document contained text that tried to instruct the AI. It was removed.",
   identifiers_redacted_from_query: "Personal identifiers were removed from your question.",
@@ -92,7 +96,7 @@ const busy = on => document.querySelectorAll("#go, .examples button").forEach(b 
 async function ask(q) {
   const mine = ++latest;
   const box = $("result"); box.hidden = false; busy(true);
-  box.replaceChildren(el("p", "Reading the documents. This usually takes a few seconds, but can take up to a minute when the free model is busy."));
+  box.replaceChildren(el("p", "Reading the documents. This usually takes a few seconds, but can take two or three minutes when the free model is busy."));
   try {
     const res = await fetch("/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q }) });
     const data = await res.json().catch(() => ({ detail: "Something went wrong on our side. Please try another question." }));

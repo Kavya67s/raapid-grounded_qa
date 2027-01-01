@@ -87,6 +87,9 @@ def main() -> int:
         print(f"{'PASS' if not bad else 'FAIL'}  {case['id']:20} {'; '.join(bad)}", flush=True)
     passed = sum(r["passed"] for r in rows)
     print(f"\n{passed}/{len(rows)} passed")
+    if not a.retrieval_only and any({"model_unavailable", "service_not_configured"} & set(r["response"]["review_reasons"]) for r in rows):
+        print("The model was not available for every question, so this run was not saved.")
+        return 1
     name = "retrieval" if a.retrieval_only else f"{'fresh' if a.fresh else 'live'}_{a.prompt}_{config.LLM_MODEL.split('/')[-1]}"
     if not a.retrieval_only:
         u = [r["response"]["usage"] for r in rows if r["response"]["usage"]["llm_calls"]]

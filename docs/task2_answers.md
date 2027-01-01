@@ -41,7 +41,7 @@ My Task 1 flow: limit to one patient, retrieve, let the model call tools, check 
 
 | What goes wrong | Why I expect it | In place now | What I would add |
 |---|---|---|---|
-| A real quote is used for a conclusion it does not prove | Word rules alone caught 4 of 12 such claims in my test | A second model call reads each claim against its quote; a coder reviews every patient answer | A different model as second reader, measured on coder-labelled charts |
+| A real quote is used for a conclusion it does not prove | Word rules alone caught 10 of 24 such claims in my tests | A second model call reads each claim against its quote; a coder reviews every patient answer | A different model as second reader, measured on coder-labelled charts |
 | The search misses evidence, and "not found" is read as "not in the chart" | It happened: a question with the word "list" matched only the problem list, and the answer wrongly denied diabetes | Code questions now get every visit's assessment; a "no" is checked against the other assessments too | Embeddings, and recall measured on labelled charts for each release |
 | The model or a tool is slow or rate limited | It happened throughout my free-tier testing | Timeouts, retries with backoff, a request deadline, low confidence when a tool fails | A queue with a concurrency limit |
 
@@ -49,7 +49,7 @@ My Task 1 flow: limit to one patient, retrieve, let the model call tools, check 
 
 There is no single answer key, so I would measure against experts and measure the experts too.
 
-1. **Build the reference.** Two certified coders label each chart separately as supported, unsupported or needs a provider query, and a third settles disagreements. How often the first two agree is a realistic ceiling for the model.
+1. **Build the reference.** Two certified coders label each chart separately as supported, unsupported or needs a provider query, and a third settles disagreements. How often the first two agree is a useful benchmark for the model.
 2. **Measure correctness** as precision and recall for each HCC, so rare conditions are not hidden in an average. I would treat an unsupported suggestion as the worse error, because it creates overpayment and is what a RADV audit looks for.
 3. **Split hallucination in two.** *Fabricated*: the quote or code does not exist. Code can check that on every output. *Unsupported*: the quote is real but does not justify the code. Coders have to judge that on a sample. An LLM judge could help choose the sample once its agreement with coders has been measured.
 4. **Keep measuring in use.** Track what coders accept, edit and reject, audit a random sample so people do not simply start trusting the tool, and rerun the reference set on every prompt or model change.

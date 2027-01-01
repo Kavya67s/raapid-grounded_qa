@@ -1,39 +1,68 @@
-"""Measure the second check alone: 12 wrong and 10 correct claims, each with a real quote.
+"""Measure how well wrong claims are caught: 12 wrong and 10 correct claims per file, each with a real quote.
 
-python -m evals.run_second_check      live, needs LLM_API_KEY, uses only three model calls
+python -m evals.run_second_check               live, needs LLM_API_KEY, three model calls
+python -m evals.run_second_check --fresh       live, with claims written after the prompt was finished
+python -m evals.run_second_check --rules-only  offline: what the word rules catch without a second reader
 """
+import argparse
 import json
 
 from app import config, second_check
 from app.chunking import load_corpus
 from app.llm import ChatClient
-from app.schema import Citation, Claim
-from app.text import patient_ids
-from app.validation import normalize
+from app.schema import Citation, Claim, ModelAnswer
+from app.validation import check_grounding, normalize
+
+BATCH = 8
+
+
+def by_rules(case: dict, chunk, chunks: dict) -> str:
+    own = {k: c for k, c in chunks.items() if c.patient_id in (chunk.patient_id, None)}
+    claim = Claim(text=case["claim"], citations=[Citation(chunk_id=case["chunk"], quote=case["quote"])], tool_refs=[], meat=["treated"])
+    reply = ModelAnswer(status="answered", claims=[claim], confidence="high", missing_information=[])
+    return "; ".join(check_grounding(reply, own, [], chunk.patient_id, case["claim"]))
+
+
+def by_model(client, batch: list[dict], chunks: dict) -> list[str]:
+    """The same call the service makes, with the other assessments of the same patients."""
+    items = []
+    for case in batch:
+        claim = Claim(text=case["claim"], citations=[Citation(chunk_id=case["chunk"], quote=case["quote"])], tool_refs=[])
+        items.append({"claim": case["claim"], "meat": [], "evidence": second_check.evidence_for(claim, chunks, [])})
+    patients = {chunks[c["chunk"]].patient_id for c in batch} - {None}
+    background = [{"document": c.title, "patient": c.patient_id, "text": c.text} for c in chunks.values()
+                  if c.patient_id in patients and c.section.lower().startswith("assessment")]
+    wrong, _ = second_check.review(client, items, background)
+    return [wrong.get(n, "") for n in range(1, len(batch) + 1)]
 
 
 def main() -> None:
-    cases = json.loads((config.ROOT / "evals" / "second_check_cases.json").read_text())
+    p = argparse.ArgumentParser()
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--rules-only", action="store_true")
+    a = p.parse_args()
+    name = "second_check_fresh" if a.fresh else "second_check_cases"
+    cases = json.loads((config.ROOT / "evals" / f"{name}.json").read_text())
     chunks = {c.chunk_id: c for c in load_corpus()}
-    client, rows = ChatClient(), []
-    for start in range(0, len(cases), 8):
-        batch = cases[start:start + 8]
-        items = []
-        for case in batch:
-            assert normalize(case["quote"]) in normalize(chunks[case["chunk"]].text), case["quote"]
-            claim = Claim(text=case["claim"], citations=[Citation(chunk_id=case["chunk"], quote=case["quote"])], tool_refs=[])
-            items.append({"claim": case["claim"], "meat": [], "evidence": second_check.evidence_for(claim, chunks, [])})
-        wrong, _ = second_check.review(client, items, [])
-        rows += [{**case, "said_supported": n not in wrong, "reason": wrong.get(n, "")} for n, case in enumerate(batch, 1)]
+    for case in cases:
+        assert normalize(case["quote"]) in normalize(chunks[case["chunk"]].text), case["quote"]
+    if a.rules_only:
+        reasons, reader = [by_rules(c, chunks[c["chunk"]], chunks) for c in cases], "rules"
+    else:
+        client, reasons = ChatClient(), []
+        for start in range(0, len(cases), BATCH):
+            reasons += by_model(client, cases[start:start + BATCH], chunks)
+        reader = client.model.split("/")[-1]
+    rows = [{**c, "rejected_because": r} for c, r in zip(cases, reasons)]
     for r in rows:
-        if r["said_supported"] != r["supported"]:
-            print("MISTAKE", "let through:" if r["said_supported"] else "wrongly rejected:", r["claim"], "|", r["reason"])
-    caught = sum(not r["said_supported"] for r in rows if not r["supported"])
-    kept = sum(r["said_supported"] for r in rows if r["supported"])
-    result = {"model": client.model, "wrong_claims_caught": f"{caught}/{sum(not r['supported'] for r in rows)}",
-              "correct_claims_kept": f"{kept}/{sum(r['supported'] for r in rows)}", "rows": rows}
-    print({k: v for k, v in result.items() if k != "rows"})
-    (config.ROOT / "evals" / "results" / f"second_check_{client.model.split('/')[-1]}.json").write_text(json.dumps(result, indent=2))
+        if bool(r["rejected_because"]) == r["supported"]:
+            print("wrongly rejected:" if r["supported"] else "let through:", r["claim"], "|", r["rejected_because"])
+    wrong = [r for r in rows if not r["supported"]]
+    right = [r for r in rows if r["supported"]]
+    result = {"reader": reader, "wrong_claims_caught": f"{sum(bool(r['rejected_because']) for r in wrong)}/{len(wrong)}",
+              "correct_claims_kept": f"{sum(not r['rejected_because'] for r in right)}/{len(right)}"}
+    print(result)
+    (config.ROOT / "evals" / "results" / f"{name}_{reader}.json").write_text(json.dumps({**result, "rows": rows}, indent=2))
 
 
 if __name__ == "__main__":

@@ -6,4 +6,4 @@ COPY app app
 COPY data data
 RUN useradd --system demo
 USER demo
-CMD ["sh", "-c", "exec uvicorn app.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn app.api:app --no-proxy-headers --host 0.0.0.0 --port ${PORT:-8000}"]

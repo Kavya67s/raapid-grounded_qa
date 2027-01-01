@@ -64,6 +64,11 @@ def build_messages(query: str, hits: list[Hit], version: str) -> list[dict]:
             {"role": "user", "content": f"{context}\n\nQuestion: {query}"}]
 
 
+def _safe(exc: LLMError) -> str:
+    """BadGeneration repeats what the model wrote, and that must not reach the logs."""
+    return type(exc).__name__ if isinstance(exc, BadGeneration) else str(exc)
+
+
 class GroundedQA:
     def __init__(self, client=None):
         self.documents = load_corpus()
@@ -92,7 +97,9 @@ class GroundedQA:
                     f"[{s}]" for s in dict.fromkeys([x.chunk_id for x in c.citations] + c.tool_refs))
                 for c in claims)
             if not claims:
-                answer = ("I could not produce an answer that passed the checks." if status == "error"
+                answer = ("The language model did not respond, so there is no answer to show. Please try again later."
+                          if "model_unavailable" in reasons else
+                          "I could not produce an answer that passed the checks." if status == "error"
                           else "I could not answer this from the documents I was given.")
             response = ServiceResponse(
                 request_id=uuid.uuid4().hex[:12], status=status, answer=answer, claims=list(claims),
@@ -139,7 +146,7 @@ class GroundedQA:
             reasons.append("service_not_configured")
             return finish("error", missing=[str(exc)])
         except LLMError as exc:
-            log.warning("llm failure: %s", exc)
+            log.warning("llm failure: %s", _safe(exc))
             reasons.append("model_unavailable")
             return finish("error", missing=["The language model was unavailable. Try again later."])
         except Exception as exc:  # last resort: a reviewer gets an error response, not a crash
@@ -224,6 +231,7 @@ class GroundedQA:
         todo = [(n, c) for n, c in enumerate(claims, 1)
                 if not any(by_ref.get(r) == "check_eligibility" for r in c.tool_refs)]
         if not todo:
+            checked.append("not_run")
             return []
         items = [{"claim": c.text, "meat": c.meat, "evidence": second_check.evidence_for(c, chunks, calls)} for _, c in todo]
         background = [{"document": c.title, "text": c.text} for c in chunks.values()
@@ -232,11 +240,11 @@ class GroundedQA:
         try:
             wrong, used = second_check.review(self.client, items, background, deadline)
         except LLMError as exc:
-            log.warning("second check failed: %s", exc)
+            log.warning("second check failed: %s", _safe(exc))
             checked.append("unavailable")
             return []
         self._count(usage, used)
-        checked.append("passed")
+        checked.append("rejected" if wrong else "passed")
         return [f"[evidence_does_not_support] Claim {todo[i - 1][0]}: a second reader says: {reason}"
                 for i, reason in sorted(wrong.items()) if i <= len(todo)]
 
@@ -293,8 +301,10 @@ class GroundedQA:
             guesses = [p for p in problems if rule_names([p])[0] in GUESSES]
             if answer and answer.claims and len(guesses) == len(problems) and config.SECOND_CHECK:
                 problems = self._second_check(answer.claims, chunks, calls, usage, checked, deadline)
-                if checked[-1] != "passed":
+                if checked[-1] in ("unavailable", "not_run"):
                     problems = guesses            # no second opinion, so the guesses decide
+                    if "evidence_does_not_support" in rejected_rules:
+                        problems = problems + ["[evidence_does_not_support] an earlier version was rejected, and this one could not be checked."]
                 elif guesses and not problems:
                     checked.append("overruled")   # accepted, but tell the reviewer
             rejected_rules += rule_names(problems)
