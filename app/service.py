@@ -242,8 +242,7 @@ class GroundedQA:
         if not items and not coverage:
             checked.append("not_run")
             return []
-        background = [{"document": c.title, "section": c.section, "text": c.text} for c in chunks.values()
-                      if c.doc_type == "clinical_note"]
+        background = self._chart(chunks)
         for last_try in (False, True):
             usage.llm_calls += 1
             try:
@@ -261,6 +260,19 @@ class GroundedQA:
                       "or name it in missing_information."] if gap else []
         return [f"[evidence_does_not_support] {names[i - 1]}: a second reader says: {reason}"
                 for i, reason in sorted(wrong.items()) if i <= len(names)] + unanswered
+
+    def _chart(self, chunks: dict[str, Chunk]) -> list[dict]:
+        """The reader gets the patient's whole chart, up to the word budget, and not only what the search
+        found. Otherwise a search miss would let "no symptoms are documented" pass."""
+        patients = {c.patient_id for c in chunks.values()} - {None}
+        others = [c for c in self.store.chunks if c.patient_id in patients and c.chunk_id not in chunks]
+        notes, words = [], 0
+        for c in [c for c in chunks.values() if c.doc_type == "clinical_note"] + others:
+            words += len(c.text.split())
+            if words > config.CONTEXT_MAX_WORDS:
+                break
+            notes.append({"document": c.title, "section": c.section, "text": c.text})
+        return notes
 
     @staticmethod
     def _count(usage: Usage, used: dict) -> None:

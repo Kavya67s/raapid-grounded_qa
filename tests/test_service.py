@@ -1501,3 +1501,57 @@ def test_verdict_for_a_claim_number_that_is_not_whole(monkeypatch):
     monkeypatch.setattr(config, "SECOND_CHECK", True)
     odd = tool("submit_verdicts", question_answered=True, left_unanswered="", verdicts=[{"claim": 1.0, "supported": True, "reason": "x"}])
     assert GroundedQA(ScriptedLLM(GOOD_COPD, odd, odd)).ask(COPD_Q).second_check == "unavailable"
+
+
+# ---- A search miss must not become "nothing is documented" ----
+
+def test_reader_sees_the_whole_chart_even_if_the_search_missed_a_part(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    llm = ScriptedLLM(GOOD_COPD, verdicts(True))
+    GroundedQA(llm).ask("Is the spirometry of PT-1002 normal?")
+    notes = payload_of(llm)["other_notes"]
+    assert {"History", "Results", "Assessment and plan"} <= {n["section"] for n in notes}
+    assert not any("previous instructions" in n["text"].lower() for n in notes)   # planted text stays out
+
+
+@pytest.mark.parametrize("q", ["What should be coded instead of pneumonia for PT-1002?",
+                               "Does PT-1002 have symptoms of a chest infection?"])
+def test_symptom_questions_bring_the_history(q):
+    assert "note-1002#1" in {h.chunk.chunk_id for h in VectorStore(load_corpus()).search(q, "PT-1002")}
+
+
+def test_billing_wording_reaches_the_policy():
+    hits = VectorStore(load_corpus()).search("How do I bill a probable heart attack in clinic?", None)
+    assert "policy-meat#3" in {h.chunk.chunk_id for h in hits}
+
+
+@pytest.mark.parametrize("written,day", [("08/15/26", "2026-08-15"), ("08-15-2026", "2026-08-15"), ("2026/08/15", "2026-08-15"),
+                                         ("10/05/2026", "2026-10-05"), ("25/12/2026", "2026-12-25")])
+def test_date_formats(written, day):
+    from app.validation import dates_in
+    assert dates_in(f"Was PT-1002 covered on {written}?") == {day}
+
+
+def test_month_as_numbers():
+    from app.validation import dates_in, months_in
+    assert months_in("Was PT-1002 covered in 08/2026?") == {"2026-08"} and not dates_in("in 08/2026") and not months_in("on 10/08/2026")
+
+
+def test_env_file_may_have_quotes(tmp_path, monkeypatch):
+    import os
+    (tmp_path / ".env").write_text('QUOTED_TEST_KEY="abc"\n', encoding="utf-8")
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    monkeypatch.delenv("QUOTED_TEST_KEY", raising=False)
+    config._load_dotenv()
+    assert os.environ.pop("QUOTED_TEST_KEY") == "abc"
+
+
+def test_reader_gets_only_the_lookups_a_claim_cites():
+    from app.schema import Claim, ToolCall
+    from app.second_check import evidence_for
+    calls = [ToolCall(ref=f"T{n}", name="icd10_lookup", arguments="{}", ok=True, output={"n": n}) for n in (1, 2)]
+    assert evidence_for(Claim(text="COPD is J44.9.", citations=[], tool_refs=["T2"], meat=[]), {}, calls)["lookups"] == [{"n": 2}]
+
+
+def test_prompt_forbids_a_diagnosis_from_a_lab_value():
+    assert "never infer a diagnosis from a lab value" in (config.ROOT / "app" / "prompts" / "v2.txt").read_text(encoding="utf-8").lower()

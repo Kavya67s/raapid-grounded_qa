@@ -24,14 +24,14 @@ Cut-off JSON takes the same path. I chose not to auto-close it, because a shorte
 
 ## 3. Cost and latency estimate
 
-**Assumptions:** 50,000 summaries a month, 2,000 tokens of context plus about 700 for instructions and tool definitions, 300 tokens out. Small tier: $0.15 in and $0.60 out per million tokens, which most price lists I found give for gpt-oss-120b on Groq. One reports $0.33 and $0.71, which would nearly double these figures, so I would confirm the price before budgeting. My Task 1 design adds a second-reader call and sometimes a repair, which would at least double the tokens and the time. Large tier: $3 and $15, assumed.
+**Assumptions:** 50,000 summaries a month, 2,000 tokens of context plus about 700 for instructions and tool definitions, 300 tokens out. Small tier: $0.33 in and $0.71 out per million tokens for gpt-oss-120b on Groq. Other price lists still show $0.15 and $0.60, which would nearly halve these figures, so I used the higher price and would confirm it before budgeting. My Task 1 design adds a second-reader call and sometimes a repair, which would at least double the tokens and the time. Large tier: $3 and $15, assumed.
 
 | | Input | Output | Small tier | Large tier |
 |---|---|---|---|---|
-| One model pass, code runs the tool | 135M | 15M | **about $29/month** | about $630/month |
-| Two passes, tool result goes back to the model | 278M | 17.5M | about $52/month | about $1,095/month |
+| One model pass, code runs the tool | 135M | 15M | **about $55/month** | about $630/month |
+| Two passes, tool result goes back to the model | 278M | 17.5M | about $104/month | about $1,095/month |
 
-**Latency:** about 2 to 3 seconds per document. 50,000 a month is about 1,700 a day, and 1,700 x 3 seconds is about 1.5 hours for one worker. Token-per-minute limits will matter before compute does.
+**Latency:** about 2 to 3 seconds per document, based on the 2.7 seconds I measured with qwen3.8-27b and no second check. With a reasoning model and the second check I measured 22 seconds. 50,000 a month is about 1,700 a day, and 1,700 x 3 seconds is about 1.5 hours for one worker. Token-per-minute limits will matter before compute does.
 
 **The one change I would make:** use the batch API, listed at 50% off. Nobody is waiting for a summary on screen, and the model and prompt stay the same, so accuracy should too. It needs the one-pass design, with code running the tool. At the small tier, a coder's time will cost far more than the tokens, so I would not trade accuracy for a cheaper model.
 

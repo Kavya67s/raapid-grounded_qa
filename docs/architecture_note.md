@@ -26,7 +26,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 ## Grounding and guardrails
 
-**First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
+**First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code applied to a patient needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
 
 **Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. If it cannot run, the answer is withheld.
 
@@ -34,7 +34,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment and an audit finding.
 
-**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model, if one is set, is tried after one outage.
+**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget, checked between calls, covers all retries, and a backup model, if one is set, is tried after one outage.
 
 **PHI.** Everything here is synthetic. The service redacts formatted identifiers in questions (SSN, phone, email, date of birth, MRN, Medicare ID) and logs no question or answer text. It does not catch names or addresses, and it does not redact documents. Real charts would need a BAA and zero retention with the model provider, or a private model, plus proper de-identification, encryption and per-patient access control.
 
@@ -48,7 +48,7 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | **Five extra questions, before the last fixes** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
 | Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 | Five extra questions, older version | gpt-oss-120b / qwen3.8-27b, none | 4/5 and 5/5 |
-| Offline tests | none needed | 304 pass |
+| Offline tests | none needed | 317 pass |
 
 Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
@@ -65,7 +65,7 @@ The one missed was a false "no" about COPD. These sets test single claims, not f
 
 ## Cost and scale
 
-The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.15 and $0.60 per million tokens (common list prices for gpt-oss-120b), 1,000 questions a day would cost about $79 a month with nemotron's token counts. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
+The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $113 a month with nemotron's token counts. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
 
 ## Known limitations
 

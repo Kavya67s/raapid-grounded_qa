@@ -315,10 +315,12 @@ def is_date(text: str) -> bool:
 
 
 def dates_in(text: str) -> set[str]:
-    """Dates as YYYY-MM-DD. For 10/05/2026 both readings count, because we cannot know which is meant."""
-    found = set(ISO_DATE.findall(text))
-    for a, b, year in re.findall(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b", text):
-        found |= {f"{year}-{int(m):02}-{int(d):02}" for m, d in ((a, b), (b, a))}
+    """Dates as YYYY-MM-DD. 10/05/2026 is read the US way, as October 5; 25/12/2026 can only be December 25."""
+    found = {d.replace("/", "-") for d in re.findall(r"\b\d{4}[-/]\d{2}[-/]\d{2}\b", text)}
+    for a, b, year in re.findall(r"(?<![\d/.-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?![\d/-])", text):
+        year = year if len(year) == 4 else f"20{year}"
+        us, other = f"{year}-{int(a):02}-{int(b):02}", f"{year}-{int(b):02}-{int(a):02}"
+        found.add(us if is_date(us) else other)
     names = "|".join(MONTHS)
     for month, day, year in re.findall(rf"\b({names})[a-z]*\.? (\d{{1,2}})(?:st|nd|rd|th)?,? (\d{{4}})\b", text, re.I):
         found.add(f"{year}-{MONTHS[month.lower()]:02}-{int(day):02}")
@@ -330,7 +332,8 @@ def dates_in(text: str) -> set[str]:
 def months_in(text: str) -> set[str]:
     """Months as YYYY-MM, for "in September 2026"."""
     names = "|".join(MONTHS)
-    return {f"{year}-{MONTHS[m.lower()]:02}" for m, year in re.findall(rf"\b({names})[a-z]*\.?,? (\d{{4}})\b", text, re.I)}
+    found = {f"{year}-{MONTHS[m.lower()]:02}" for m, year in re.findall(rf"\b({names})[a-z]*\.?,? (\d{{4}})\b", text, re.I)}
+    return found | {f"{year}-{int(m):02}" for m, year in re.findall(r"(?<![\d/])(0?[1-9]|1[0-2])/(20\d\d)\b", text)}
 
 
 def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:

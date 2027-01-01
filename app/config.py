@@ -11,7 +11,7 @@ def _load_dotenv() -> None:
         for line in path.read_text(encoding="utf-8").splitlines():
             if "=" in line and not line.lstrip().startswith("#"):
                 key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip())
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
 _load_dotenv()
@@ -22,10 +22,10 @@ LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
 LLM_FALLBACK_MODELS = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",") if m.strip()]
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 # USD per million tokens, used only for the cost estimate in each response.
-# Defaults: gpt-oss-120b as most price lists show it; confirm before budgeting. Tokens of a backup
+# Defaults: gpt-oss-120b, the higher of the two prices I found; confirm before budgeting. Tokens of a backup
 # model or the second reader are counted at the same price.
-PRICE_IN = float(os.getenv("PRICE_IN", "0.15"))
-PRICE_OUT = float(os.getenv("PRICE_OUT", "0.60"))
+PRICE_IN = float(os.getenv("PRICE_IN", "0.33"))
+PRICE_OUT = float(os.getenv("PRICE_OUT", "0.71"))
 
 # A second model call that reads each claim against its evidence. Set SECOND_CHECK=0 to turn it off.
 SECOND_CHECK = os.getenv("SECOND_CHECK", "1") == "1"

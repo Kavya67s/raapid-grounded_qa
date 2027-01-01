@@ -49,7 +49,7 @@ CHART_TERMS = set(tokenize("""covered coverage cover eligible eligibility active
 diagnosis diagnoses medication medications medicine drug taking summarize summarise summary overview chart note
 notes visit date applies apply problem problems list every each anything everything evaluate evaluated reviewed"""))
 # A policy question with one of these is on topic even when its other words match badly.
-DOMAIN_TERMS = set(tokenize("hcc icd icd10 coder coders diagnosis diagnoses payer audit encounter telehealth meat radv"))
+DOMAIN_TERMS = set(tokenize("hcc icd icd10 coder coders diagnosis diagnoses payer audit encounter telehealth meat radv bill billing probable suspected"))
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
@@ -131,10 +131,13 @@ class VectorStore:
                 # question also carries the core standard.
                 docs = {h.chunk.doc_id for h in notes}
                 seen = {h.chunk.chunk_id for h in notes + policies}
+                # Symptoms are written in the history, and "what to code instead" is about symptoms too.
+                symptoms = re.search(r"\b(?:symptoms?|signs|complain\w*|instead)\b", query, re.I)
                 extra = [Hit(c, round(self._score(topic or tokens, i), 3)) for i, c in enumerate(self.chunks)
                          if c.chunk_id not in seen and (c.core or (
                              c.doc_id in docs and c.section.lower().startswith(("assessment", "results"))) or (
-                             about_chart and is_note(c) and c.section.lower().startswith("assessment")))]
+                             about_chart and is_note(c) and c.section.lower().startswith("assessment")) or (
+                             symptoms and is_note(c) and c.section.lower().startswith(("history", "reason for visit"))))]
                 notes += extra
         kept, words = Hits(), 0
         kept.left_out = skipped
