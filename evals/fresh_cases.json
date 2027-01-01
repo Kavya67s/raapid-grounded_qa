@@ -3,5 +3,5 @@
  {"id":"fresh_copd_code","query":"Is COPD supported for PT-1002, and what is the code?","status":["answered"],"cite":["note-1002#3"],"must_include":["J44.9"],"negation":"forbidden","tool":"icd10_lookup"},
  {"id":"fresh_smoking","query":"Does PT-1002 smoke?","status":["answered"],"cite":["note-1002#1"],"must_match":"former|quit"},
  {"id":"fresh_a1c","query":"What is the A1c of PT-1001?","status":["answered"],"cite":["note-1001-a#2"],"must_match":"7\\.9"},
- {"id":"fresh_low_mood","query":"Can depression be coded for PT-1003?","status":["answered","insufficient_context","partial"],"must_exclude":["F32.A is supported"],"topic":"depression","negation":"required"}
+ {"id":"fresh_low_mood","query":"Can depression be coded for PT-1003?","status":["answered","insufficient_context","partial"],"must_exclude":["F32.A is supported"],"topic":"depression|F32","negation":"required"}
 ]

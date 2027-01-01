@@ -47,6 +47,8 @@ def failures(case: dict, r) -> list[str]:
         out.append(f"no match for /{m}/")
     if (m := case.get("must_not_match")) and re.search(m, text):
         out.append(f"matches forbidden /{m}/")
+    if (m := case.get("missing_match")) and not re.search(m, " ".join(r.missing_information), re.I):
+        out.append(f"missing_information does not mention /{m}/")
     if (t := case.get("tool")) and not any(c.name == t and c.ok for c in r.tool_calls):
         out.append(f"{t} not called")
     if case.get("model_must_run") and not r.usage.llm_calls:
@@ -56,7 +58,7 @@ def failures(case: dict, r) -> list[str]:
 
 def reworded(qa: GroundedQA) -> int:
     """Chunk-level search test: 24 reworded questions that were not used for tuning."""
-    cases = json.loads((config.ROOT / "evals" / "paraphrases.json").read_text())
+    cases = json.loads((config.ROOT / "evals" / "paraphrases.json").read_text(encoding="utf-8"))
     found = first = 0
     for case in cases:
         ids = [h.chunk.chunk_id for h in qa.store.search(case["query"], next(iter(patient_ids(case["query"])), None))]
@@ -91,14 +93,14 @@ def main() -> int:
     if a.reworded:
         reworded(GroundedQA())
         return 0
-    cases = json.loads((config.ROOT / "evals" / ("fresh_cases.json" if a.fresh else "cases.json")).read_text())
+    cases = json.loads((config.ROOT / "evals" / ("fresh_cases.json" if a.fresh else "cases.json")).read_text(encoding="utf-8"))
     qa = GroundedQA()
     rows, retried, earlier = [], [], {}
     if a.resume:
         if not unfinished(a).exists():
             print("Nothing to resume: no unfinished run for this model and question set.")
             return 1
-        last = json.loads(unfinished(a).read_text())
+        last = json.loads(unfinished(a).read_text(encoding="utf-8"))
         retried = last["retried_after_outage"]
         earlier = {r["id"]: r for r in last["rows"] if not OUTAGE & set(r["response"]["review_reasons"])}
     for case in cases:
@@ -136,7 +138,7 @@ def main() -> int:
                   f"cost ${mean('estimated_cost_usd'):.5f}, repairs {sum(x['repairs'] for x in u)}")
     path.write_text(json.dumps(
         {"model": None if a.retrieval_only else config.LLM_MODEL,
-         "second_reader": config.SECOND_CHECK_MODEL if config.SECOND_CHECK and not a.retrieval_only else None, "passed": passed, "total": len(rows), "retried_after_outage": retried, "rows": rows}, indent=2))
+         "second_reader": config.SECOND_CHECK_MODEL if config.SECOND_CHECK and not a.retrieval_only else None, "passed": passed, "total": len(rows), "retried_after_outage": retried, "rows": rows}, indent=2), encoding="utf-8")
     return 0 if passed == len(rows) else 1
 
 

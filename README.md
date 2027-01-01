@@ -97,7 +97,7 @@ On a free plan the live runs are slow because of rate limits. Full answers are s
 ## What it can't do yet
 
 - A wrong answer with a real quote can still get through. The code checks are simple, and the second check is a model that can be wrong too. That is why a coder has to review it.
-- The search also works on words. In a test with 24 reworded questions, it found the right part 22 times, and ranked it first 15 times.
+- The search also works on words. In a test with 24 reworded questions, it found the right part 22 times, and ranked it first 14 times.
 - It answers about one patient at a time and doesn't remember earlier questions.
 - If a code question matches no document, it says no, even when the code is in its lookup table.
 

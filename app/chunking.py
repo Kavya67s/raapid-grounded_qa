@@ -31,7 +31,7 @@ BULLET = re.compile(r"(?m)^\s*(?:[-*•]|\d{1,2}[.)])\s+")
 def split_sentences(text: str) -> list[str]:
     """Each bullet is its own sentence, so a "no" in one bullet cannot change the meaning of the next."""
     flat = " ".join(BULLET.sub("\n• ", text).split())
-    return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])|\s+(?=• )", flat) if s]
+    return [s for s in re.split(r"(?<=[.!?])(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bMrs\.)\s+(?=[A-Z0-9]|eGFR\b|pH\b)|\s+(?=• )", flat) if s]
 
 
 def pack_sentences(sentences: list[str], max_words: int, overlap: int) -> list[str]:
@@ -73,4 +73,4 @@ def chunk_document(raw: str) -> list[Chunk]:
 
 
 def load_corpus(folder: Path = config.ROOT / "data" / "corpus") -> list[Chunk]:
-    return [c for path in sorted(folder.glob("*.md")) for c in chunk_document(path.read_text())]
+    return [c for path in sorted(folder.glob("*.md")) for c in chunk_document(path.read_text(encoding="utf-8"))]

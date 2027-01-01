@@ -167,7 +167,7 @@ def gather(claim: Claim, chunks: dict[str, Chunk], good_tools: dict[str, ToolCal
 
     codes = find_codes(claim.text)
     no_hcc = re.search(r"\b(?:no|not|without)\b[^,;.]{0,20}\bHCC\b(?! ?\d)", claim.text, re.I)   # "I10 has no HCC" is a table fact
-    asserts = bool(codes or SUPPORT.search(claim.text)) and not no_hcc and not is_definition(claim.text, codes)
+    asserts = bool(codes or SUPPORT.search(claim.text)) and not (no_hcc and not says_yes(claim.text)) and not is_definition(claim.text, codes)
     f = Facts(claim, patient, chunks, looked_up, " ".join(json.dumps(t.output) for t in refs), cited, codes,
               asserts, is_denial(claim.text, asserts))
     # What is the claim about? A code stands for its description.
@@ -215,12 +215,12 @@ def restates_policy(f: Facts) -> bool:
     """A general rule quoted from a policy. It names no patient or code, so it needs no note."""
     policy = " ".join(s for c, q in f.cited if c.doc_type == "policy" for s in quoted_sentences(c, q))
     shared = len(f.subject & set(tokenize(policy)))
-    return not f.codes and not patient_ids(f.text) and "HCC" not in f.text and shared * 2 >= len(f.subject) > 0
+    return not f.codes and not patient_ids(f.text) and "HCC" not in f.text.upper() and shared * 2 >= len(f.subject) > 0
 
 
 def check_positive(f: Facts) -> list[str]:
     """A "yes" needs evidence that is certain, current and about the same disease."""
-    problems = wrong_hcc(f) + codes_without_evidence(f)
+    problems = wrong_hcc(f) + codes_without_evidence(f) + less_specific_codes(f)
     about = f.closest_notes
     if not about:
         return problems
@@ -229,7 +229,11 @@ def check_positive(f: Facts) -> list[str]:
     only_maybe = any(f.subject & set(tokenize(p)) - sure for p in parts if UNCERTAIN.search(p))
     if (only_maybe or all(UNCERTAIN.search(e.part) for e in about)) and (f.asserts or not UNCERTAIN.search(f.text)):
         problems.append("[uncertain_diagnosis] the note only calls this possible or suspected.")
-    if all("problem list" in e.chunk.section.lower() for e in about) and (
+    # "CKD and heart failure are supported": one may be assessed while the other is only on the list.
+    on_list, elsewhere = ({t for c, q in f.cited if c.doc_type == "clinical_note" and ("problem list" in c.section.lower()) == listed
+                           for t in tokenize(q)} for listed in (True, False))
+    only_listed = f.asserts and f.subject & on_list - elsewhere
+    if only_listed or all("problem list" in e.chunk.section.lower() for e in about) and (
             f.asserts or "problem list" not in f.text.lower()):
         problems.append("[problem_list_only] this appears only on a problem list, which is not support. Say so.")
     elif f.patient and not PAST_TENSE.search(f.text) and all(
@@ -239,7 +243,7 @@ def check_positive(f: Facts) -> list[str]:
     if f.patient and f.asserts and not shown_meat(f):
         problems.append("[meat_missing] list a MEAT element in meat, and quote the words in the note that show it.")
 
-    implied = {c for c, row in ICD.items() if row["mock_hcc"] and re.search(rf"\b{row['mock_hcc']}\b", f.text)}
+    implied = {c for c, row in ICD.items() if row["mock_hcc"] and re.search(rf"\b{row['mock_hcc']}\b", f.text, re.I)}
     for code in sorted(f.codes | implied):  # N18.32 means stage 3b, so the quotes must say stage 3b
         stage = re.search(r"stage \w+", ICD.get(code, {}).get("description", ""))
         if stage and stage.group() not in normalize(f.quotes):
@@ -249,9 +253,23 @@ def check_positive(f: Facts) -> list[str]:
 
 def wrong_hcc(f: Facts) -> list[str]:
     """If a claim names codes and HCCs together, each HCC must belong to one of those codes."""
-    named = {n for group in re.findall(r"\bHCCs?\s*((?:\d{2,3}(?:\s*(?:,|and|/)\s*(?:HCC\s*)?)?)+)", f.text) for n in re.findall(r"\d+", group)}
+    named = {n for group in re.findall(r"\bHCCs?\s*((?:\d{2,3}(?:\s*(?:,|and|/)\s*(?:HCC\s*)?)?)+)", f.text, re.I) for n in re.findall(r"\d+", group)}
     allowed = {str(ICD[c]["mock_hcc"]).removeprefix("HCC ") for c in f.codes if c in ICD}
     return [f"[hcc_mismatch] HCC {n} does not belong to a code in this claim." for n in sorted(named - allowed)] if allowed else []
+
+
+def description_words(code: str) -> set[str]:
+    """Words that matter in a code's description. ICD-10 puts optional words in brackets."""
+    text = re.sub(r"\([^)]*\)", " ", ICD[code]["description"])
+    return set(tokenize(text)) - set(tokenize("unspecified without complications"))
+
+
+def less_specific_codes(f: Facts) -> list[str]:
+    """E11.9 is wrong if the quoted sentence describes E11.22, a more exact code of the same category."""
+    sentences = [set(tokenize(s)) for c, q in f.cited if c.doc_type == "clinical_note" for s in quoted_sentences(c, q)]
+    better = {(c, other) for c in f.codes & set(ICD) for other in ICD if f.asserts and other[:3] == c[:3]
+              and description_words(c) < description_words(other) and any(description_words(other) <= s for s in sentences)}
+    return [f"[less_specific_code] the note supports {other}, which is more specific than {c}." for c, other in sorted(better)]
 
 
 def codes_without_evidence(f: Facts) -> list[str]:
@@ -263,12 +281,12 @@ def codes_without_evidence(f: Facts) -> list[str]:
                  if c.doc_type == "clinical_note" and not WEAK_SECTION.search(c.section) for s in quoted_sentences(c, q)]
 
     def shown(code: str) -> bool:
-        words = set(tokenize(ICD[code]["description"])) - {"unspecifi", "unspecified", "without", "complication"}
+        words = description_words(code)
         return any(len(words & s) * 2 > len(words) for s in sentences)
 
     missing = [c for c in sorted(f.codes) if c in ICD and not shown(c)]
     for hcc in {row["mock_hcc"] for row in ICD.values() if row["mock_hcc"]}:
-        if re.search(rf"\b{hcc}\b", f.text) and not any(shown(c) for c, row in ICD.items() if row["mock_hcc"] == hcc):
+        if re.search(rf"\b{hcc}\b", f.text, re.I) and not any(shown(c) for c, row in ICD.items() if row["mock_hcc"] == hcc):
             missing.append(hcc)
     return [f"[code_without_evidence] no quoted assessment in the note is about the disease of {c}." for c in missing]
 
@@ -289,17 +307,24 @@ def check_claim(f: Facts) -> list[str]:
 MONTHS = {m: n for n, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
 
 
+def is_date(text: str) -> bool:
+    try:
+        return bool(date.fromisoformat(text))
+    except ValueError:
+        return False
+
+
 def dates_in(text: str) -> set[str]:
     """Dates as YYYY-MM-DD. For 10/05/2026 both readings count, because we cannot know which is meant."""
     found = set(ISO_DATE.findall(text))
     for a, b, year in re.findall(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b", text):
-        found |= {f"{year}-{int(m):02}-{int(d):02}" for m, d in ((a, b), (b, a)) if int(m) <= 12 and int(d) <= 31}
+        found |= {f"{year}-{int(m):02}-{int(d):02}" for m, d in ((a, b), (b, a))}
     names = "|".join(MONTHS)
     for month, day, year in re.findall(rf"\b({names})[a-z]*\.? (\d{{1,2}})(?:st|nd|rd|th)?,? (\d{{4}})\b", text, re.I):
         found.add(f"{year}-{MONTHS[month.lower()]:02}-{int(day):02}")
     for day, month, year in re.findall(rf"\b(\d{{1,2}})(?:st|nd|rd|th)? ({names})[a-z]*\.?,? (\d{{4}})\b", text, re.I):
         found.add(f"{year}-{MONTHS[month.lower()]:02}-{int(day):02}")
-    return found
+    return {d for d in found if is_date(d)}
 
 
 def months_in(text: str) -> set[str]:
@@ -310,6 +335,8 @@ def months_in(text: str) -> set[str]:
 
 def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
     """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
+    if re.match(r"\W*(?:start|stop|take|give|prescribe|increase|reduce|continue)\b", item, re.I):
+        return True   # advice
     if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I) or says_yes(item):
         return not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item)
     topic = set(tokenize(PATIENT_RE.sub(" ", item))) - TASK_TERMS - CHART_TERMS - {"no", "not"}

@@ -22,7 +22,7 @@ VERDICTS = {"type": "function", "function": {
                            "reason": {"type": "string", "description": "At most 15 words"},
                            "supported": {"type": "boolean"}}}}}}}}
 
-PROMPT = (config.ROOT / "app" / "prompts" / "second_check.txt").read_text()
+PROMPT = (config.ROOT / "app" / "prompts" / "second_check.txt").read_text(encoding="utf-8")
 
 
 def evidence_for(claim: Claim, chunks: dict[str, Chunk], tools: list[ToolCall]) -> dict:
@@ -49,9 +49,11 @@ def review(client, items: list[dict], background: list[dict], question: str = ""
         rows = reply["verdicts"] if items else []   # no claims: only the question is judged
         complete = reply["question_answered"] if question else True
         gap = str(reply.get("left_unanswered") or "a part of the question")[:200]
-        verdicts = {int(r["claim"]): (r["supported"], str(r["reason"])[:200]) for r in rows}
+        verdicts = {r["claim"]: (r["supported"], str(r["reason"])[:200]) for r in rows}
         if len(rows) != len(items) or set(verdicts) != set(range(1, len(items) + 1)):
             raise ValueError("there must be exactly one verdict per claim")
+        if any(type(n) is not int for n in verdicts):
+            raise ValueError("claim numbers must be whole numbers")
         if any(type(ok) is not bool for ok in [complete, *(ok for ok, _ in verdicts.values())]):
             raise ValueError("verdicts must be true or false")
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError) as exc:

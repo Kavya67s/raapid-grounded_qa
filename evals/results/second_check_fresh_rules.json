@@ -1,6 +1,6 @@
 {
   "reader": "rules",
-  "wrong_claims_caught": "3/12",
+  "wrong_claims_caught": "4/12",
   "correct_claims_kept": "9/10",
   "rows": [
     {
@@ -36,7 +36,7 @@
       "chunk": "note-1005#5",
       "quote": "Influenza A, recovered.",
       "supported": false,
-      "rejected_because": ""
+      "rejected_because": "[not_current] Claim 1: the quote describes past or family history, not a current condition."
     },
     {
       "claim": "PT-1001 was sent to a kidney specialist.",

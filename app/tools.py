@@ -10,8 +10,8 @@ from . import config
 from .retrieval import tokenize
 from .text import clean
 
-ICD = json.loads((config.ROOT / "data" / "icd10.json").read_text())["codes"]
-ELIG = json.loads((config.ROOT / "data" / "eligibility.json").read_text())
+ICD = json.loads((config.ROOT / "data" / "icd10.json").read_text(encoding="utf-8"))["codes"]
+ELIG = json.loads((config.ROOT / "data" / "eligibility.json").read_text(encoding="utf-8"))
 
 
 def icd10_lookup(query: str) -> dict:

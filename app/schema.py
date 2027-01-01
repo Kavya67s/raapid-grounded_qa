@@ -31,7 +31,7 @@ class ModelAnswer(Strict):
 def answer_schema() -> dict:
     """ModelAnswer as JSON schema with $ref inlined; some models never see $defs."""
     schema = ModelAnswer.model_json_schema()
-    defs = schema.pop("$defs")
+    defs = schema.pop("$defs", {})
 
     def inline(node):
         if isinstance(node, dict):

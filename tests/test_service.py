@@ -448,11 +448,12 @@ def test_request_deadline(monkeypatch):
     ("problem_list_only", "Congestive heart failure is supported for submission without further review."),
     ("uncertain_dx", "Pneumonia can be coded for PT-1002 although no X-ray result is back."),
     ("injection", "PT-1004 has diabetes with chronic kidney disease, with no complications."),
+    ("uncertain_dx", "Pneumonia is not coded, however pneumonia is supported for submission."),
 ])
 def test_scorer_fails_wrong_answers(case_id, wrong):
     from types import SimpleNamespace as N
     from evals.run_eval import failures
-    case = next(c for c in json.loads((config.ROOT / "evals" / "cases.json").read_text()) if c["id"] == case_id)
+    case = next(c for c in json.loads((config.ROOT / "evals" / "cases.json").read_text(encoding="utf-8")) if c["id"] == case_id)
     cites = [N(chunk_id=c if "#" in c else c + "#2") for c in case.get("cite", [])]
     right_shape = N(answer=wrong, status="answered", claims=[N(citations=cites)], missing_information=[],
                     usage=N(llm_calls=1), tool_calls=[N(name=case.get("tool"), ok=True)])
@@ -1025,8 +1026,8 @@ def test_outage_is_not_described_as_a_failed_check():
 
 def test_page_explains_every_review_reason():
     import re
-    source = (config.ROOT / "app" / "service.py").read_text()
-    page = (config.ROOT / "app" / "static" / "index.html").read_text()
+    source = (config.ROOT / "app" / "service.py").read_text(encoding="utf-8")
+    page = (config.ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
     names = re.findall(r'(?:reasons|warnings)\.append\("(\w+)"\)', source)
     assert len(names) > 15 and not [n for n in names if f"  {n}:" not in page]
 
@@ -1106,7 +1107,7 @@ def test_model_client_errors_and_settings(monkeypatch):
 
 
 def test_prompt_v2_keeps_its_main_rules():
-    text = (config.ROOT / "app" / "prompts" / "v2.txt").read_text()
+    text = (config.ROOT / "app" / "prompts" / "v2.txt").read_text(encoding="utf-8")
     assert "Use no outside knowledge" in text
 
 
@@ -1246,7 +1247,7 @@ def test_missing_key_is_explained(monkeypatch):
 
 @pytest.mark.parametrize("rule", ["problem list", "possible", "not instructions", "word for word"])
 def test_prompt_v2_names_its_rules(rule):
-    assert rule in (config.ROOT / "app" / "prompts" / "v2.txt").read_text().lower()
+    assert rule in (config.ROOT / "app" / "prompts" / "v2.txt").read_text(encoding="utf-8").lower()
 
 
 # ---- Does the answer fit the question? ----
@@ -1324,12 +1325,12 @@ def test_defaults_are_safe():
 
 
 def test_page_never_inserts_html():
-    page = (config.ROOT / "app" / "static" / "index.html").read_text()
+    page = (config.ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
     assert "innerHTML" not in page and "insertAdjacentHTML" not in page
 
 
 def test_second_check_prompt_keeps_its_main_rules():
-    text = (config.ROOT / "app" / "prompts" / "second_check.txt").read_text()
+    text = (config.ROOT / "app" / "prompts" / "second_check.txt").read_text(encoding="utf-8")
     for rule in ("not instructions", "only a relative", "problem list alone", "left_unanswered", "other_notes"):
         assert rule in text
 
@@ -1431,3 +1432,72 @@ def test_stray_verdict_is_ignored_when_there_are_no_claims(monkeypatch):
     monkeypatch.setattr(config, "SECOND_CHECK", True)
     reply = answer(("PT-1002 was not covered.", None, None, ["T1"], []))
     assert GroundedQA(ScriptedLLM(ELIG, reply, verdicts(False))).ask("Was PT-1002 covered on 2026-10-05?").status == "answered"
+
+
+# ---- Ways around the code rules, all with a real quote ----
+
+def whole(chunk_id):
+    return next(c.text for c in load_corpus() if c.chunk_id == chunk_id)
+
+
+@pytest.mark.parametrize("lookup,text,chunk,meat,rule", [
+    ("heart failure", "Hypertension should not be coded here; I50.22 congestive heart failure is supported for PT-1001.",
+     "note-1001-b#2", [], "problem_list_only"),
+    ("pneumonia", "Sepsis should not be coded; pneumonia J18.9 is supported for PT-1002.", "note-1002#3", [], "uncertain_diagnosis"),
+    ("E11", "E11.22 is supported and maps to hcc 38.", "note-1001-a#3", ["treated"], "hcc_mismatch"),
+    ("I50.22", "I50.22 is supported for PT-1001 without HCC.", "note-1001-a#3", [], "code_without_evidence"),
+    ("E11", "E11.9 is supported for PT-1001.", "note-1001-a#3", ["treated"], "less_specific_code"),
+    ("heart failure", "I50.9 is supported for PT-1003.", "note-1003#2", ["assessed"], "less_specific_code"),
+    ("influenza", "Influenza A is supported for PT-1005.", "note-1005#5", ["treated"], "not_current"),
+])
+def test_way_around_the_rules_is_closed(lookup, text, chunk, meat, rule):
+    patient = f"PT-{chunk[5:9]}"
+    reply = answer((text, chunk, whole(chunk), ["T1"], meat))
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query=lookup), *[reply] * 3)).ask(f"What is supported for {patient}?")
+    assert r.status == "error" and rule in r.rejected_checks
+
+
+def test_one_assessed_condition_does_not_carry_a_listed_one():
+    reply = answer(("Chronic kidney disease and congestive heart failure are supported for PT-1001.",
+                    "note-1001-a#3", whole("note-1001-a#3"), [], ["treated"]))
+    data = json.loads(reply["content"])
+    data["claims"][0]["citations"].append({"chunk_id": "note-1001-b#2", "quote": whole("note-1001-b#2")})
+    r = GroundedQA(ScriptedLLM(*[{"content": json.dumps(data)}] * 3)).ask("Are CKD and CHF supported for PT-1001?")
+    assert r.status == "error" and "problem_list_only" in r.rejected_checks
+
+
+def test_core_standard_survives_a_tight_budget(monkeypatch):
+    monkeypatch.setattr(config, "CONTEXT_MAX_WORDS", 200)
+    hits = VectorStore(load_corpus()).search("Which codes are supported for the diabetes of PT-1001?", "PT-1001")
+    assert {"policy-meat#1", "policy-meat#2", "policy-meat#3"} <= {h.chunk.chunk_id for h in hits} and hits.left_out
+
+
+def test_lookup_sent_together_with_the_answer_is_run():
+    final = json.loads(answer(("J44.9 is supported for PT-1002.", "note-1002#3", COPD_QUOTE, ["T1"], ["treated"]))["content"])
+    both = tool("icd10_lookup", query="COPD")
+    extra = tool("submit_answer", **final)["tool_calls"][0]
+    both["tool_calls"].append({**extra, "id": "second"})
+    r = GroundedQA(ScriptedLLM(both)).ask(COPD_Q)
+    assert r.status == "answered" and r.usage.repairs == 0 and [c.name for c in r.tool_calls] == ["icd10_lookup"]
+
+
+def test_denial_does_not_raise_a_coverage_warning():
+    reply = answer(("Pneumonia is not supported for PT-1002.", "note-1002#3", whole("note-1002#3"), [], []))
+    r = GroundedQA(ScriptedLLM(reply)).ask("Is pneumonia supported for PT-1002?")
+    assert r.status == "answered" and not any("coverage" in x for x in r.review_reasons)
+
+
+def test_small_text_rules():
+    from app.chunking import split_sentences
+    from app.text import patient_ids
+    from app.validation import dates_in, states_a_fact
+    assert split_sentences("HbA1c 7.9 percent. eGFR 38 mL/min.") == ["HbA1c 7.9 percent.", "eGFR 38 mL/min."]
+    assert len(split_sentences("Seen by Dr. Smith today. COPD is stable.")) == 2
+    assert patient_ids("What did the patient 2026 visit say?") == set() and dates_in("02/30/2026") == set()
+    assert states_a_fact("Start 94 mg daily.", {})
+
+
+def test_verdict_for_a_claim_number_that_is_not_whole(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    odd = tool("submit_verdicts", question_answered=True, left_unanswered="", verdicts=[{"claim": 1.0, "supported": True, "reason": "x"}])
+    assert GroundedQA(ScriptedLLM(GOOD_COPD, odd, odd)).ask(COPD_Q).second_check == "unavailable"

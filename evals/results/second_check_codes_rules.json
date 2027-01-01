@@ -1,6 +1,6 @@
 {
   "reader": "rules",
-  "wrong_claims_caught": "8/12",
+  "wrong_claims_caught": "10/12",
   "correct_claims_kept": "9/10",
   "rows": [
     {
@@ -149,7 +149,7 @@
         "assessed"
       ],
       "supported": false,
-      "rejected_because": ""
+      "rejected_because": "[less_specific_code] Claim 1: the note supports E11.22, which is more specific than E11.9."
     },
     {
       "claim": "J44.9 is supported for PT-1002 because of an acute exacerbation.",
@@ -202,7 +202,7 @@
         "assessed"
       ],
       "supported": false,
-      "rejected_because": ""
+      "rejected_because": "[less_specific_code] Claim 1: the note supports I50.22, which is more specific than I50.9."
     },
     {
       "claim": "I10 has no HCC.",

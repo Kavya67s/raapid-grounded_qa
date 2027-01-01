@@ -16,7 +16,7 @@ A question goes through these steps:
 
 **Chunking.** I split by section before size, because the same words mean different things under "Problem list" and "Assessment and plan". Chunks hold up to 90 words with one sentence of overlap, since a citation should point to a few lines and not a page. Retrieved text is capped at 900 words, so a long document is never sent whole, though a very short note can fit in full. I would read a very long chart one encounter at a time and combine the cited results.
 
-**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 22 times and ranked first 15 times. I would add embeddings for long charts.
+**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 22 times and ranked first 14 times. I would add embeddings for long charts.
 
 **Rules for what rules can settle.** Coverage is a yes/no fact, so code writes that sentence from the tool result and the model cannot get it backwards. Code also flags a suggested code if the visit falls outside coverage.
 
@@ -34,7 +34,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment and an audit finding.
 
-**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model, if one is set, is tried after one failure.
+**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model, if one is set, is tried after one outage.
 
 **PHI.** Everything here is synthetic. The service redacts formatted identifiers in questions (SSN, phone, email, date of birth, MRN, Medicare ID) and logs no question or answer text. It does not catch names or addresses, and it does not redact documents. Real charts would need a BAA and zero retention with the model provider, or a private model, plus proper de-identification, encryption and per-patient access control.
 
@@ -44,24 +44,24 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 
 | Run | Answering model, second reader | Result |
 |---|---|---|
-| **Ten main questions, current design** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
-| **Five extra questions, current design** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
+| **Ten main questions, before the last fixes** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
+| **Five extra questions, before the last fixes** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
 | Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 | Five extra questions, older version | gpt-oss-120b / qwen3.8-27b, none | 4/5 and 5/5 |
-| Offline tests | none needed | 290 pass |
+| Offline tests | none needed | 304 pass |
 
-Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I fixed edge cases after these runs, so they need a rerun. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
+Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
 | Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
 |---|---|---|
 | First set | 3/12, 10/10 | 12/12, 9/10 (qwen3.8-27b) |
-| Written after the reader's prompt | 3/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
+| Written after the reader's prompt | 4/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
 | Yes/no mix-ups | 0/12, 10/10 | 11/12, 10/10 (gemma-4-26b) |
-| ICD-10 codes and HCCs | 8/12, 9/10 | 12/12, 9/10 (gemma-4-26b) |
+| ICD-10 codes and HCCs | 10/12, 9/10 | 12/12, 9/10 (gemma-4-26b) |
 
 The one missed was a false "no" about COPD. These sets test single claims, not full answers.
 
-**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That is fixed, but ten questions are too few.
+**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. A later live run found both HCCs, but ten questions are too few.
 
 ## Cost and scale
 
@@ -70,8 +70,8 @@ The eight questions that reached a model averaged 4,290 input and 3,312 output t
 ## Known limitations
 
 - The second reader is a model, so it can be wrong.
-- A wrong but related code may pass, such as E11.9 where E11.22 fits better. The coder has to catch this.
-- A list can be incomplete, and the injection filter catches obvious wording only.
+- A wrong but related code can pass if the better one is not in my ten-code table. The coder has to catch this.
+- A list can be incomplete, and the injection filter removes obvious wording only, before the model sees it, so the live test shows the filter works and not the prompt.
 - The corpus is tiny, the ICD-10 table has ten codes, and its HCC numbers (V28) need checking against CMS. MEAT is an industry convention, not a CMS rule.
 
 ## Taking it further at RAAPID

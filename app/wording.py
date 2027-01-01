@@ -12,9 +12,9 @@ UNCERTAIN = re.compile(
     r"working diagnosis|differential)\b", re.I)
 NOT_CURRENT = re.compile(
     r"\b(history of|h/o|family history|mother|father|brother|sister|sibling|grandmother|grandfather|aunt|uncle|"
-    r"maternal|paternal|in (?:19|20)\d\d|resolved|in remission|status post|"
+    r"maternal|paternal|in (?:19|20)\d\d|resolved|recovered|in remission|status post|"
     r"ruled out)\b", re.I)
-PAST_TENSE = re.compile(r"\b(history|past|previous|previously|former|formerly|resolved|mother|father|family|had|quit|was|were|"
+PAST_TENSE = re.compile(r"\b(history|past|previous|previously|former|formerly|resolved|recovered|mother|father|family|had|quit|was|were|"
                         r"in (?:19|20)\d\d)\b", re.I)   # the claim itself says it is not current
 WEAK_SECTION = re.compile(r"problem list|\bpmh\b|past (?:medical )?history|medical history|family history", re.I)
 
@@ -49,15 +49,27 @@ MEAT_CUES = {
 _SUPPORT_NO = re.compile(r"(?:\b(?:not|cannot|never)\b|n't)\s+(?:be\s+)?(?:\w+ly\s+)?(?:support|submit|cod|report|confirm|valid|appl)", re.I)
 
 
-def says_yes(text: str) -> bool:
-    """Does the first verdict in the sentence say yes?
-    Yes: "X is supported and there is no doubt". No: "must not be coded; the symptom should be coded"."""
-    no = _SUPPORT_NO.search(text)
-    for m in _YES.finditer(text[: no.start()] if no else text):
+def _has_yes(text: str) -> bool:
+    for m in _YES.finditer(text):
         clause = re.split(r"[,;]|\b(?:and|but|while|so)\b", text[: m.start()])[-1]
         if not re.search(r"\b(no|not|neither|nor|none|never|nothing|cannot)\b|n't", clause, re.I):
             return True
     return False
+
+
+_TURN = re.compile(r";|\b(?:but|however|though|although)\b", re.I)
+_NAMED_YES = re.compile(r"\b[A-Z]\d\d(?:\.\w+)?\b|\b(?:is|are) (?:supported|confirmed)\b")
+
+
+def says_yes(text: str) -> bool:
+    """Does the sentence say yes to a diagnosis or code?
+    Yes: "X is supported and there is no doubt", "Y should not be coded; X is supported".
+    No: "must not be coded; the symptom should be coded"."""
+    no = _SUPPORT_NO.search(text)
+    if not no:
+        return _has_yes(text)
+    later = _TURN.split(text[no.end():])[1:]
+    return _has_yes(text[: no.start()]) or any(_NAMED_YES.search(part) and _has_yes(part) for part in later)
 
 
 _CLAUSE = re.compile(r"[;,]|\b(?:but|and|while|although|though)\b", re.I)

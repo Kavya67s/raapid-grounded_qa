@@ -15,7 +15,7 @@ from .retrieval import Hit, VectorStore
 from .schema import Claim, ModelAnswer, ServiceResponse, Source, ToolCall, Usage, answer_schema
 from .text import clean, patient_ids
 from .validation import check_grounding, find_codes, parse, rule_names
-from .wording import NEGATION, SUPPORT
+from .wording import NEGATION, SUPPORT, is_denial
 
 log = logging.getLogger("grounded_qa")
 
@@ -55,7 +55,7 @@ Shape of the submit_answer arguments (example values, not evidence):
 
 
 def build_messages(query: str, hits: list[Hit], version: str) -> list[dict]:
-    system = (config.ROOT / "app" / "prompts" / f"{version}.txt").read_text()
+    system = (config.ROOT / "app" / "prompts" / f"{version}.txt").read_text(encoding="utf-8")
     system += ANSWER_EXAMPLE
     context = "\n\n".join(
         f'<chunk id="{h.chunk.chunk_id}" type="{h.chunk.doc_type}" title="{h.chunk.title}" '
@@ -210,8 +210,8 @@ class GroundedQA:
     def _coverage_warnings(claims: list[Claim], patient: str, hits: list[Hit]) -> list[str]:
         """A supported code is still not submittable if the visit fell outside coverage."""
         titles = {h.chunk.chunk_id: h.chunk.title for h in hits if h.chunk.patient_id == patient}
-        if not any(find_codes(c.text) or SUPPORT.search(c.text) for c in claims):
-            return []
+        if not any((find_codes(c.text) or SUPPORT.search(c.text)) and not is_denial(c.text, True) for c in claims):
+            return []   # nothing here is meant for submission
         # The code and the note quote may be in different claims, so look at every cited note.
         dates = {m.group() for c in claims for x in c.citations
                  if (m := re.search(r"\d{4}-\d{2}-\d{2}", titles.get(x.chunk_id, "")))}
@@ -307,6 +307,10 @@ class GroundedQA:
                                      "content": self._execute(tc["function"], calls, patient)})
                 continue
 
+            # Lookups sent together with the answer still count: run them before checking it.
+            outputs = {tc["id"]: self._execute(tc["function"], calls, patient)
+                       for tc in requested if tc["function"]["name"] != SUBMIT}
+
             # Some models reply with plain JSON text instead of calling the tool; accept both.
             raw = submitted["function"]["arguments"] if submitted else message.get("content")
             answer, problems = (None, [rejected]) if rejected else parse(raw)
@@ -324,7 +328,7 @@ class GroundedQA:
                         + "\nFix these problems. If something cannot be supported, remove it and list it in "
                           f"missing_information. Then call {SUBMIT} again.")
             if requested:  # every tool call needs a matching reply
-                messages += [{"role": "tool", "tool_call_id": tc["id"], "content": feedback} for tc in requested]
+                messages += [{"role": "tool", "tool_call_id": tc["id"], "content": outputs.get(tc["id"], feedback)} for tc in requested]
             else:
                 messages += [{"role": "assistant", "content": raw or "(empty)"},
                              {"role": "user", "content": feedback}]

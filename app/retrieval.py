@@ -122,7 +122,7 @@ class VectorStore:
                 # is small, so let the model read it instead of claiming the fact is absent.
                 chart = sorted((c for c in self.chunks if is_note(c)),
                                key=lambda c: not c.section.lower().startswith("assessment"))
-                notes = [Hit(c, config.MIN_SCORE) for c in chart][: config.TOP_K_CHART]
+                notes = [Hit(c, 0.0) for c in chart][: config.TOP_K_CHART]   # 0: sent without a match
                 skipped = len(chart) > len(notes)
             if notes:
                 # A matched note brings its own assessment and results, which show whether the condition
@@ -138,10 +138,13 @@ class VectorStore:
                 notes += extra
         kept, words = Hits(), 0
         kept.left_out = skipped
-        for hit in sorted(notes + policies, key=lambda h: -h.score):
-            words += len(hit.chunk.text.split())
-            if words > config.CONTEXT_MAX_WORDS:
+        # The core standard goes in first, so that a tight budget cannot drop it.
+        for hit in sorted(notes + policies, key=lambda h: (not (patient_id and h.chunk.core), -h.score)):
+            size = len(hit.chunk.text.split())
+            if words + size > config.CONTEXT_MAX_WORDS:
                 kept.left_out = True
-                break
+                continue
+            words += size
             kept.append(hit)
+        kept.sort(key=lambda h: -h.score)
         return kept

@@ -24,7 +24,7 @@ Cut-off JSON takes the same path. I chose not to auto-close it, because a shorte
 
 ## 3. Cost and latency estimate
 
-**Assumptions:** 50,000 summaries a month, 2,000 tokens of context plus about 700 for instructions and tool definitions, 300 tokens out. Small tier: $0.15 in and $0.60 out per million tokens, which most price lists I found give for gpt-oss-120b on Groq. One reports $0.33 and $0.71, which would nearly double these figures, so I would confirm the price before budgeting. Large tier: $3 and $15, assumed.
+**Assumptions:** 50,000 summaries a month, 2,000 tokens of context plus about 700 for instructions and tool definitions, 300 tokens out. Small tier: $0.15 in and $0.60 out per million tokens, which most price lists I found give for gpt-oss-120b on Groq. One reports $0.33 and $0.71, which would nearly double these figures, so I would confirm the price before budgeting. My Task 1 design adds a second-reader call and sometimes a repair, which would at least double the tokens and the time. Large tier: $3 and $15, assumed.
 
 | | Input | Output | Small tier | Large tier |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ My Task 1 flow: limit to one patient, retrieve, let the model call tools, check 
 
 | What goes wrong | Why I expect it | In place now | What I would add |
 |---|---|---|---|
-| A real quote is used for a conclusion it does not prove | Code rules alone caught only 14 of 48 such claims in my tests | A second, different model reads each claim against its quote; a coder reviews every patient answer | Measure the second reader on coder-labelled charts |
+| A real quote is used for a conclusion it does not prove | Code rules alone caught only 17 of 48 such claims in my tests | A second, different model reads each claim against its quote; a coder reviews every patient answer | Measure the second reader on coder-labelled charts |
 | The search misses evidence, and "not found" is read as "not in the chart" | It happened: a question with the word "list" matched only the problem list, and the answer wrongly denied diabetes | Code questions now get every visit's assessment, and the second reader sees the question and the other retrieved notes | Embeddings, and recall measured on labelled charts for each release |
 | The model or a tool is slow or rate limited | It happened throughout my free-tier testing | Timeouts, retries with backoff, a request deadline, low confidence when a tool fails | A queue with a concurrency limit |
 

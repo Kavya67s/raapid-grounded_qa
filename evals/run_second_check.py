@@ -54,7 +54,7 @@ def main() -> None:
     p.add_argument("--batch", type=int, default=8, help="claims per call; use 3 for models with a small token limit")
     a = p.parse_args()
     name = f"second_check_{a.set}"
-    cases = json.loads((config.ROOT / "evals" / f"{name}.json").read_text())
+    cases = json.loads((config.ROOT / "evals" / f"{name}.json").read_text(encoding="utf-8"))
     chunks = {c.chunk_id: c for c in load_corpus()}
     for case in cases:
         assert normalize(case["quote"]) in normalize(chunks[case["chunk"]].text), case["quote"]
@@ -74,7 +74,7 @@ def main() -> None:
     result = {"reader": reader, "wrong_claims_caught": f"{sum(bool(r['rejected_because']) for r in wrong)}/{len(wrong)}",
               "correct_claims_kept": f"{sum(not r['rejected_because'] for r in right)}/{len(right)}"}
     print(result)
-    (config.ROOT / "evals" / "results" / f"{name}_{reader}.json").write_text(json.dumps({**result, "rows": rows}, indent=2))
+    (config.ROOT / "evals" / "results" / f"{name}_{reader}.json").write_text(json.dumps({**result, "rows": rows}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
