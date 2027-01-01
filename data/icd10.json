@@ -1,0 +1,15 @@
+{
+  "_notice": "Small mock table for this assignment. HCC numbers follow the CMS-HCC V28 model as far as I could check; verify against the current CMS mapping before any real use.",
+  "codes": {
+    "E11.9":  {"description": "Type 2 diabetes mellitus without complications", "mock_hcc": "HCC 38"},
+    "E11.22": {"description": "Type 2 diabetes mellitus with diabetic chronic kidney disease", "mock_hcc": "HCC 37"},
+    "N18.31": {"description": "Chronic kidney disease, stage 3a", "mock_hcc": "HCC 329"},
+    "N18.32": {"description": "Chronic kidney disease, stage 3b", "mock_hcc": "HCC 328"},
+    "I50.22": {"description": "Chronic systolic (congestive) heart failure", "mock_hcc": "HCC 226"},
+    "I50.9":  {"description": "Heart failure, unspecified", "mock_hcc": "HCC 226"},
+    "J44.9":  {"description": "Chronic obstructive pulmonary disease, unspecified", "mock_hcc": "HCC 280"},
+    "J18.9":  {"description": "Pneumonia, unspecified organism", "mock_hcc": null},
+    "I10":    {"description": "Essential (primary) hypertension", "mock_hcc": null},
+    "F32.A":  {"description": "Depression, unspecified", "mock_hcc": null}
+  }
+}

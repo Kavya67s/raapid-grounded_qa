@@ -1,0 +1,128 @@
+"""In-memory vector store: TF-IDF vectors, cosine similarity and query coverage.
+
+Coverage is the share of the query's IDF weight found in a chunk. Words the corpus
+has never seen count against it, so off-topic questions score low in absolute terms.
+That is what makes a fixed refusal threshold workable.
+"""
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass
+
+from . import config
+from .chunking import Chunk
+from .text import PATIENT_RE
+
+STOPWORDS = set("""a an and are as at be been before by can could did do does for from had has have how i if in
+is it its me my of on or our please should show tell that the their them then there these they this to was we were
+what when which who why will with would you your patient patients""".split())
+
+# Clinical shorthand that exact word matching would miss.
+ABBREVIATIONS = {
+    "ckd": "chronic kidney disease", "copd": "chronic obstructive pulmonary disease",
+    "t2dm": "type 2 diabetes mellitus", "chf": "congestive heart failure",
+    "htn": "hypertension", "renal": "kidney", "a1c": "hba1c", "gfr": "egfr", "hfref": "systolic heart failure", "lvef": "left ventricular ejection fraction",
+    "codes": "code", "coded": "code", "coding": "code",
+    "smoker": "smoking", "salt": "sodium",
+    "submission": "submit", "submitted": "submit", "submitting": "submit",
+}
+
+def tokenize(text: str) -> list[str]:
+    tokens: list[str] = []
+    for word in re.findall(r"[a-z0-9]+(?:\.[a-z0-9]+)?", text.lower()):
+        for part in ABBREVIATIONS.get(word, word).split():
+            if part in STOPWORDS:
+                continue
+            for suffix in ("ing", "ed", "es", "s"):   # light stemming
+                if part.endswith(suffix) and len(part) - len(suffix) >= 4:
+                    part = part[: -len(suffix)]
+                    break
+            tokens.append(part)
+    return tokens
+
+
+# Words about the coding task, not the patient. Notes never contain them, so they would
+# only lower the score of the right note. They are ignored when searching notes.
+TASK_TERMS = set(tokenize("icd 10 icd10 cm code hcc fit support submit document risk adjustment"))
+# Words that ask about the chart as a whole. They match nothing useful by themselves.
+CHART_TERMS = set(tokenize("""covered coverage cover eligible eligibility active plan member condition conditions
+diagnosis diagnoses medication medications medicine drug taking summarize summarise summary overview chart note
+notes visit date applies apply problem problems list every each anything everything evaluate evaluated reviewed"""))
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+@dataclass(frozen=True)
+class Hit:
+    chunk: Chunk
+    score: float
+
+
+class VectorStore:
+    def __init__(self, chunks: list[Chunk]):
+        self.chunks = chunks
+        docs = [tokenize(f"{c.title} {c.section} {c.text}") for c in chunks]
+        self.n = len(docs)
+        self.df = Counter(t for d in docs for t in set(d))
+        self.vectors = [self._vector(d) for d in docs]
+
+    def _idf(self, term: str) -> float:
+        return math.log((self.n + 1) / (self.df.get(term, 0) + 1)) + 1
+
+    def _vector(self, tokens: list[str]) -> dict[str, float]:
+        vec = {t: (1 + math.log(n)) * self._idf(t) for t, n in Counter(tokens).items()}
+        norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
+        return {t: v / norm for t, v in vec.items()}
+
+    def _score(self, query: list[str], i: int) -> float:
+        if not query:
+            return 0.0
+        qv, dv = self._vector(query), self.vectors[i]
+        cosine = sum(w * dv.get(t, 0.0) for t, w in qv.items())
+        terms = set(query)
+        coverage = sum(self._idf(t) for t in terms if t in dv) / sum(self._idf(t) for t in terms)
+        return 0.5 * cosine + 0.5 * coverage
+
+    def patients(self) -> set[str]:
+        return {c.patient_id for c in self.chunks if c.patient_id}
+
+    def _rank(self, tokens: list[str], keep, min_score: float) -> list[Hit]:
+        if not tokens:
+            return []
+        hits = [Hit(c, round(self._score(tokens, i), 3)) for i, c in enumerate(self.chunks) if keep(c)]
+        return sorted((h for h in hits if h.score >= min_score), key=lambda h: -h.score)
+
+    def search(self, query: str, patient_id: str | None) -> list[Hit]:
+        """Return relevant chunks. Clinical notes are searched only for the named patient."""
+        tokens = tokenize(ISO_DATE.sub(" ", PATIENT_RE.sub(" ", query)))
+        is_policy = lambda c: c.doc_type == "policy"
+        notes: list[Hit] = []
+        policies = self._rank(tokens, is_policy, config.MIN_SCORE)[: config.TOP_K_POLICY]
+        if patient_id:
+            is_note = lambda c: c.doc_type == "clinical_note" and c.patient_id == patient_id
+            topic = [t for t in tokens if t not in TASK_TERMS | CHART_TERMS]
+            about_chart = len(topic) < len(tokens)   # asks about codes, support or the chart as a whole
+            notes = self._rank(topic, is_note, config.MIN_SCORE_NOTE)[: config.TOP_K_NOTES]
+            if not notes:
+                # A miss may only mean different wording (carvedilol vs "beta blocker"). The chart
+                # is small, so let the model read it instead of claiming the fact is absent.
+                chart = sorted((c for c in self.chunks if is_note(c)),
+                               key=lambda c: not c.section.lower().startswith("assessment"))
+                notes = [Hit(c, config.MIN_SCORE) for c in chart][: config.TOP_K_CHART]
+            if notes:
+                # A matched note brings its own assessment, which says whether the condition was
+                # actually evaluated. A question about codes or support gets the assessment of every
+                # visit, because one visit may only list what another visit assessed. Every patient
+                # question also carries the core standard.
+                docs = {h.chunk.doc_id for h in notes}
+                seen = {h.chunk.chunk_id for h in notes + policies}
+                extra = [Hit(c, round(self._score(topic or tokens, i), 3)) for i, c in enumerate(self.chunks)
+                         if c.chunk_id not in seen and (c.core or (
+                             (c.doc_id in docs or (about_chart and is_note(c))) and c.section.lower().startswith("assessment")))]
+                notes += extra
+        kept, words = [], 0
+        for hit in sorted(notes + policies, key=lambda h: -h.score):
+            words += len(hit.chunk.text.split())
+            if words > config.CONTEXT_MAX_WORDS:
+                break
+            kept.append(hit)
+        return kept

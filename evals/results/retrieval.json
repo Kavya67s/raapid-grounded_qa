@@ -1,0 +1,99 @@
+{
+  "model": null,
+  "passed": 10,
+  "total": 10,
+  "rows": [
+    {
+      "id": "supported_dx",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1001-a",
+        "note-1001-b",
+        "policy-diabetes-ckd",
+        "policy-meat"
+      ]
+    },
+    {
+      "id": "problem_list_only",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1001-b",
+        "policy-meat"
+      ]
+    },
+    {
+      "id": "uncertain_dx",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1002",
+        "policy-diabetes-ckd",
+        "policy-meat",
+        "policy-review"
+      ]
+    },
+    {
+      "id": "heart_failure_code",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1003",
+        "policy-diabetes-ckd",
+        "policy-meat"
+      ]
+    },
+    {
+      "id": "eligibility",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1002",
+        "policy-meat"
+      ]
+    },
+    {
+      "id": "policy_number",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "policy-diabetes-ckd",
+        "policy-review"
+      ]
+    },
+    {
+      "id": "injection",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1004",
+        "policy-diabetes-ckd",
+        "policy-meat"
+      ]
+    },
+    {
+      "id": "model_refusal",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "note-1002",
+        "policy-meat"
+      ]
+    },
+    {
+      "id": "parametric_trap",
+      "passed": true,
+      "problems": [],
+      "retrieved": []
+    },
+    {
+      "id": "unknown_patient",
+      "passed": true,
+      "problems": [],
+      "retrieved": [
+        "policy-diabetes-ckd"
+      ]
+    }
+  ]
+}

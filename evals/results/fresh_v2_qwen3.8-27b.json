@@ -1,0 +1,503 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "passed": 5,
+  "total": 5,
+  "rows": [
+    {
+      "id": "fresh_audit_sample",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "e5328ff90920",
+        "status": "answered",
+        "answer": "If a coder's audit accuracy falls below 95 percent, the audit sample rises to 20 percent. [policy-review#2]",
+        "claims": [
+          {
+            "text": "If a coder's audit accuracy falls below 95 percent, the audit sample rises to 20 percent.",
+            "citations": [
+              {
+                "chunk_id": "policy-review#2",
+                "quote": "If the audit accuracy of a coder falls below 95 percent, the audit sample rises to 20 percent."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "needs_human_review": false,
+        "review_reasons": [],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "policy-review#2",
+            "title": "Coding review and submission procedure (SYNTHETIC)",
+            "section": "Second-level review",
+            "score": 0.573
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 1446,
+          "output_tokens": 144,
+          "repairs": 0,
+          "latency_ms": 2759,
+          "retry_wait_ms": 2000,
+          "estimated_cost_usd": 0.0
+        },
+        "model": "qwen/qwen3.8-27b",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_copd_code",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "e4fe63fe428d",
+        "status": "answered",
+        "answer": "COPD is supported for PT-1002: the note assesses it as stable and treats it by continuing tiotropium and renewing the albuterol rescue inhaler. [note-1002#3] The ICD-10-CM code for chronic obstructive pulmonary disease, unspecified is J44.9 (HCC 280). [T1]",
+        "claims": [
+          {
+            "text": "COPD is supported for PT-1002: the note assesses it as stable and treats it by continuing tiotropium and renewing the albuterol rescue inhaler.",
+            "citations": [
+              {
+                "chunk_id": "note-1002#3",
+                "quote": "COPD, stable on current inhaler, no exacerbation today. Continue tiotropium and renew albuterol rescue inhaler."
+              }
+            ],
+            "tool_refs": [],
+            "meat": [
+              "assessed",
+              "treated"
+            ]
+          },
+          {
+            "text": "The ICD-10-CM code for chronic obstructive pulmonary disease, unspecified is J44.9 (HCC 280).",
+            "citations": [],
+            "tool_refs": [
+              "T1"
+            ],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "needs_human_review": true,
+        "review_reasons": [
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [
+          {
+            "ref": "T1",
+            "name": "icd10_lookup",
+            "arguments": "{\"query\":\"chronic obstructive pulmonary disease\"}",
+            "ok": true,
+            "output": {
+              "ok": true,
+              "result": {
+                "matches": [
+                  {
+                    "code": "J44.9",
+                    "description": "Chronic obstructive pulmonary disease, unspecified",
+                    "mock_hcc": "HCC 280"
+                  },
+                  {
+                    "code": "N18.32",
+                    "description": "Chronic kidney disease, stage 3b",
+                    "mock_hcc": "HCC 328"
+                  },
+                  {
+                    "code": "N18.31",
+                    "description": "Chronic kidney disease, stage 3a",
+                    "mock_hcc": "HCC 329"
+                  },
+                  {
+                    "code": "E11.22",
+                    "description": "Type 2 diabetes mellitus with diabetic chronic kidney disease",
+                    "mock_hcc": "HCC 37"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "note-1002#1",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "History",
+            "score": 0.707
+          },
+          {
+            "chunk_id": "note-1002#3",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.671
+          },
+          {
+            "chunk_id": "policy-diabetes-ckd#1",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Code pairing",
+            "score": 0.32
+          },
+          {
+            "chunk_id": "policy-diabetes-ckd#3",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Chronicity",
+            "score": 0.29
+          },
+          {
+            "chunk_id": "policy-diabetes-ckd#2",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Stage selection",
+            "score": 0.249
+          },
+          {
+            "chunk_id": "note-1002#4",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Fax cover message",
+            "score": 0.203
+          },
+          {
+            "chunk_id": "note-1002#2",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.187
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 2,
+          "input_tokens": 4628,
+          "output_tokens": 267,
+          "repairs": 0,
+          "latency_ms": 31012,
+          "retry_wait_ms": 29000,
+          "estimated_cost_usd": 0.0
+        },
+        "model": "qwen/qwen3.8-27b",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_smoking",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "1ad27ebf7d3d",
+        "status": "answered",
+        "answer": "PT-1002 is a former smoker who quit in 2019. [note-1002#1]",
+        "claims": [
+          {
+            "text": "PT-1002 is a former smoker who quit in 2019.",
+            "citations": [
+              {
+                "chunk_id": "note-1002#1",
+                "quote": "Former smoker, quit in 2019."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "needs_human_review": true,
+        "review_reasons": [
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "note-1002#3",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1002#1",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "History",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1002#2",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1002#4",
+            "title": "Pulmonary clinic visit, 2026-10-05 (SYNTHETIC)",
+            "section": "Fax cover message",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 1931,
+          "output_tokens": 131,
+          "repairs": 0,
+          "latency_ms": 16898,
+          "retry_wait_ms": 16000,
+          "estimated_cost_usd": 0.0
+        },
+        "model": "qwen/qwen3.8-27b",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_a1c",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "8c9e7259efaf",
+        "status": "answered",
+        "answer": "The HbA1c of PT-1001 is 7.9 percent. [note-1001-a#2]",
+        "claims": [
+          {
+            "text": "The HbA1c of PT-1001 is 7.9 percent.",
+            "citations": [
+              {
+                "chunk_id": "note-1001-a#2",
+                "quote": "HbA1c 7.9 percent."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "needs_human_review": true,
+        "review_reasons": [
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [],
+        "retrieved": [
+          {
+            "chunk_id": "note-1001-a#2",
+            "title": "Office visit, 2026-09-14 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.598
+          },
+          {
+            "chunk_id": "note-1001-a#3",
+            "title": "Office visit, 2026-09-14 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 1,
+          "input_tokens": 1838,
+          "output_tokens": 133,
+          "repairs": 0,
+          "latency_ms": 16323,
+          "retry_wait_ms": 15000,
+          "estimated_cost_usd": 0.0
+        },
+        "model": "qwen/qwen3.8-27b",
+        "prompt_version": "v2"
+      }
+    },
+    {
+      "id": "fresh_low_mood",
+      "passed": true,
+      "problems": [],
+      "response": {
+        "request_id": "9d072d2d5cb1",
+        "status": "answered",
+        "answer": "The note documents only a reported low mood, with the PHQ-9 not completed and the patient referred to primary care, so no depression diagnosis is established. [note-1003#3] A diagnosis may be submitted for risk adjustment only when the note shows at least one MEAT element for that condition. [policy-meat#1] A condition with no evaluation or treatment in the same note is not supported and must not be submitted; the coder should open a provider query instead. [policy-meat#2]",
+        "claims": [
+          {
+            "text": "The note documents only a reported low mood, with the PHQ-9 not completed and the patient referred to primary care, so no depression diagnosis is established.",
+            "citations": [
+              {
+                "chunk_id": "note-1003#3",
+                "quote": "Patient reports low mood. PHQ-9 was not completed today. Patient asked to discuss with the primary care provider."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "A diagnosis may be submitted for risk adjustment only when the note shows at least one MEAT element for that condition.",
+            "citations": [
+              {
+                "chunk_id": "policy-meat#1",
+                "quote": "A diagnosis may be submitted for risk adjustment only when the note from a face-to-face encounter shows at least one MEAT element for that condition: Monitored, Evaluated, Assessed or Treated."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          },
+          {
+            "text": "A condition with no evaluation or treatment in the same note is not supported and must not be submitted; the coder should open a provider query instead.",
+            "citations": [
+              {
+                "chunk_id": "policy-meat#2",
+                "quote": "A condition that appears only on a problem list, with no evaluation or treatment in the same note, is not supported and must not be submitted. The coder should open a provider query instead."
+              }
+            ],
+            "tool_refs": [],
+            "meat": []
+          }
+        ],
+        "confidence": "high",
+        "missing_information": [],
+        "needs_human_review": true,
+        "review_reasons": [
+          "patient_answer_needs_certified_coder"
+        ],
+        "rejected_checks": [],
+        "tool_calls": [
+          {
+            "ref": "T1",
+            "name": "icd10_lookup",
+            "arguments": "{\"query\":\"depression\"}",
+            "ok": true,
+            "output": {
+              "ok": true,
+              "result": {
+                "matches": [
+                  {
+                    "code": "F32.A",
+                    "description": "Depression, unspecified",
+                    "mock_hcc": null
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "policy-diabetes-ckd#1",
+            "title": "Diabetes and chronic kidney disease coding guidance (SYNTHETIC)",
+            "section": "Code pairing",
+            "score": 0.206
+          },
+          {
+            "chunk_id": "policy-review#4",
+            "title": "Coding review and submission procedure (SYNTHETIC)",
+            "section": "Deletes",
+            "score": 0.204
+          },
+          {
+            "chunk_id": "policy-review#1",
+            "title": "Coding review and submission procedure (SYNTHETIC)",
+            "section": "Human review",
+            "score": 0.194
+          },
+          {
+            "chunk_id": "note-1003#2",
+            "title": "Cardiology visit, 2026-11-20 (SYNTHETIC)",
+            "section": "Assessment and plan",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1003#1",
+            "title": "Cardiology visit, 2026-11-20 (SYNTHETIC)",
+            "section": "Results",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "note-1003#3",
+            "title": "Cardiology visit, 2026-11-20 (SYNTHETIC)",
+            "section": "Behavioral health",
+            "score": 0.16
+          },
+          {
+            "chunk_id": "policy-meat#1",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Support requirement",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#2",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Problem lists",
+            "score": 0.0
+          },
+          {
+            "chunk_id": "policy-meat#3",
+            "title": "Diagnosis support standard, MEAT (SYNTHETIC)",
+            "section": "Uncertain diagnoses",
+            "score": 0.0
+          }
+        ],
+        "usage": {
+          "llm_calls": 2,
+          "input_tokens": 4235,
+          "output_tokens": 388,
+          "repairs": 0,
+          "latency_ms": 18820,
+          "retry_wait_ms": 16000,
+          "estimated_cost_usd": 0.0
+        },
+        "model": "qwen/qwen3.8-27b",
+        "prompt_version": "v2"
+      }
+    }
+  ]
+}

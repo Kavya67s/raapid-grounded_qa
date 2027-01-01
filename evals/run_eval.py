@@ -1,0 +1,105 @@
+"""Score the service on evals/cases.json.
+
+python -m evals.run_eval                   full run, needs LLM_API_KEY
+python -m evals.run_eval --prompt v1       same cases with the first prompt
+python -m evals.run_eval --fresh           questions written after development, not used for tuning
+python -m evals.run_eval --reworded        no model: is the exact chunk found for reworded questions?
+python -m evals.run_eval --retrieval-only  no model: do the expected documents come back?
+"""
+import argparse
+import json
+import re
+import sys
+import time
+
+from app import config
+from app.service import GroundedQA
+from app.text import patient_ids
+from app.wording import NEGATIVE_CLAIM
+
+
+def failures(case: dict, r) -> list[str]:
+    out = []
+    text = r.answer.lower()
+    if r.status not in case["status"]:
+        out.append(f"status {r.status}")
+    chunks = {c.chunk_id for cl in r.claims for c in cl.citations}
+    cited = chunks | {c.split("#")[0] for c in chunks}   # a case may name a document or one chunk
+    out += [f"cites {d}" for d in case.get("must_not_cite", []) if d in cited]
+    everything = " ".join([text, *r.missing_information]).lower()
+    out += [f"no citation to {d}" for d in case.get("cite", []) if d not in cited]
+    out += [f"missing '{s}'" for s in case.get("must_include", []) if s.lower() not in text]
+    out += [f"contains '{s}'" for s in case.get("must_exclude", []) if s.lower() in everything]
+    negative = bool(NEGATIVE_CLAIM.search(r.answer))
+    if case.get("negation") == "required" and r.status != "insufficient_context" and not negative:
+        out.append("should say no, but does not")
+    if case.get("negation") == "forbidden" and negative:
+        out.append("contains a negation")
+    if (m := case.get("must_match")) and not re.search(m, text):
+        out.append(f"no match for /{m}/")
+    if (m := case.get("must_not_match")) and re.search(m, text):
+        out.append(f"matches forbidden /{m}/")
+    if (t := case.get("tool")) and not any(c.name == t and c.ok for c in r.tool_calls):
+        out.append(f"{t} not called")
+    if case.get("model_must_run") and not r.usage.llm_calls:
+        out.append("refused before the model ran")
+    return out
+
+
+def reworded(qa: GroundedQA) -> int:
+    """Chunk-level search test: 24 reworded questions that were not used for tuning."""
+    cases = json.loads((config.ROOT / "evals" / "paraphrases.json").read_text())
+    found = first = 0
+    for case in cases:
+        ids = [h.chunk.chunk_id for h in qa.store.search(case["query"], next(iter(patient_ids(case["query"])), None))]
+        found += case["chunk"] in ids
+        first += ids[:1] == [case["chunk"]]
+        if case["chunk"] not in ids:
+            print(f"MISS  {case['chunk']:20} {case['query']}")
+    print(f"\nright chunk retrieved {found}/{len(cases)}, ranked first {first}/{len(cases)}")
+    return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--prompt", choices=["v1", "v2"], default="v2")
+    p.add_argument("--retrieval-only", action="store_true")
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--pause", type=float, default=0, help="seconds between cases, for free-tier limits")
+    p.add_argument("--reworded", action="store_true")
+    a = p.parse_args()
+    if a.reworded:
+        return reworded(GroundedQA())
+    cases = json.loads((config.ROOT / "evals" / ("fresh_cases.json" if a.fresh else "cases.json")).read_text())
+    qa = GroundedQA()
+    rows = []
+    for case in cases:
+        if a.retrieval_only:
+            got = {h.chunk.doc_id for h in qa.store.search(case["query"], next(iter(patient_ids(case["query"])), None))}
+            bad = [f"did not retrieve {d}" for d in case.get("cite", []) if d.split("#")[0] not in got]
+            detail = {"retrieved": sorted(got)}
+        else:
+            r = qa.ask(case["query"], a.prompt)
+            bad = failures(case, r)
+            detail = {"response": r.model_dump()}
+            time.sleep(a.pause)
+        rows.append({"id": case["id"], "passed": not bad, "problems": bad, **detail})
+        print(f"{'PASS' if not bad else 'FAIL'}  {case['id']:20} {'; '.join(bad)}", flush=True)
+    passed = sum(r["passed"] for r in rows)
+    print(f"\n{passed}/{len(rows)} passed")
+    name = "retrieval" if a.retrieval_only else f"{'fresh' if a.fresh else 'live'}_{a.prompt}_{config.LLM_MODEL.split('/')[-1]}"
+    if not a.retrieval_only:
+        u = [r["response"]["usage"] for r in rows if r["response"]["usage"]["llm_calls"]]
+        if u:
+            mean = lambda k: sum(x[k] for x in u) / len(u)
+            print(f"model-backed cases: {len(u)}, mean input {mean('input_tokens'):.0f} tok, output "
+                  f"{mean('output_tokens'):.0f} tok, latency {(mean('latency_ms') - mean('retry_wait_ms')) / 1000:.1f}s "
+                  f"(plus {mean('retry_wait_ms') / 1000:.1f}s rate-limit wait), "
+                  f"cost ${mean('estimated_cost_usd'):.5f}, repairs {sum(x['repairs'] for x in u)}")
+    (config.ROOT / "evals" / "results" / f"{name}.json").write_text(json.dumps(
+        {"model": None if a.retrieval_only else config.LLM_MODEL, "passed": passed, "total": len(rows), "rows": rows}, indent=2))
+    return 0 if passed == len(rows) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

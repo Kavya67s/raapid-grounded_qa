@@ -1,0 +1,7 @@
+{
+  "PT-1001": {"plan": "Mock Advantage HMO", "start": "2026-01-01", "end": "2026-12-31"},
+  "PT-1002": {"plan": "Mock Advantage PPO", "start": "2026-01-01", "end": "2026-09-30"},
+  "PT-1003": {"plan": "Mock Advantage HMO", "start": "2025-01-01", "end": "2026-12-31"},
+  "PT-1004": {"plan": "Mock Advantage PPO", "start": "2026-01-01", "end": "2026-12-31"},
+  "PT-1005": {"plan": "Mock Advantage HMO", "start": "2026-01-01", "end": "2026-12-31"}
+}

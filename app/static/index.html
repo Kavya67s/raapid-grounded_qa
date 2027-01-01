@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grounded clinical document QA</title>
+<style>
+  :root { --ink:#1c2b33; --soft:#55666f; --line:#d5dde1; --paper:#fff; --wash:#f3f6f7; --accent:#0b6478;
+          --good:#1f6f43; --warn:#8a5300; --bad:#a32a2a; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e6edf0; --soft:#a3b3bb; --line:#35444c; --paper:#172126;
+          --wash:#0f171b; --accent:#6cc4d8; --good:#7fd0a1; --warn:#e9b566; --bad:#f09a9a; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--wash); color:var(--ink); font:16px/1.55 system-ui,sans-serif }
+  main { max-width:780px; margin:0 auto; padding:32px 16px 64px }
+  h1 { font-size:1.6rem; line-height:1.25; margin:0 0 8px } h2 { font-size:1rem; margin:24px 0 8px }
+  p { margin:0 0 12px } .soft { color:var(--soft) }
+  textarea { width:100%; min-height:76px; padding:12px; font:inherit; color:inherit; background:var(--paper);
+             border:1px solid var(--line); border-radius:6px; resize:vertical }
+  button { font:inherit; cursor:pointer; border-radius:6px }
+  #go { background:var(--accent); color:var(--paper); border:0; padding:10px 20px; margin-top:8px; font-weight:600 }
+  #go:disabled { opacity:.6; cursor:wait }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+  .examples button:disabled { opacity:.6; cursor:wait }
+  .examples button { display:block; width:100%; text-align:left; background:none; border:0; color:var(--accent);
+                     padding:6px 0; border-bottom:1px solid var(--line); border-radius:0 }
+  #result { background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:20px; margin-top:24px }
+  #result[hidden] { display:none }
+  .status { font-weight:600 } .answered { color:var(--good) } .partial,.insufficient_context { color:var(--warn) }
+  .error { color:var(--bad) }
+  .claim { margin:16px 0; } .claim > p { font-size:1.08rem; margin-bottom:4px }
+  blockquote { margin:6px 0; padding:6px 12px; background:var(--wash); border-radius:4px; overflow-wrap:anywhere }
+  ul { margin:0; padding-left:20px } li { margin:4px 0 }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.82rem } summary { cursor:pointer; margin-top:16px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask the chart, and see where the answer comes from</h1>
+  <p>This demo answers coding questions from five made-up patient charts and three made-up policies. If the documents don't support an answer, it says so.</p>
+  <p class="soft">Everything here is synthetic. Please don't enter real patient information: questions are sent to a model provider. Patients are PT-1001 to PT-1005.</p>
+  <form id="form">
+    <label for="q"><strong>Your question</strong></label>
+    <textarea id="q" maxlength="1000" required></textarea>
+    <button id="go">Ask</button>
+  </form>
+  <section id="result" aria-live="polite" hidden></section>
+  <h2>Or try one of these</h2>
+  <div class="examples" id="examples"></div>
+  <details><summary>Read the source documents</summary><div id="docs"></div></details>
+  <p class="soft" style="margin-top:24px"><a href="/docs" style="color:inherit">API documentation</a></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const STATUS = { answered: "Answered from the documents", partial: "Partly answered", insufficient_context: "Not supported by the documents", error: "No verified answer" };
+const REASONS = {
+  patient_answer_needs_certified_coder: "A certified coder should confirm this before it is used.",
+  nothing_relevant_retrieved: "No matching text was found.",
+  no_documents_for_patient: "There are no documents for this patient.",
+  multiple_patients_in_query: "Ask about one patient at a time.",
+  answer_not_supported_by_documents: "The documents do not contain this.",
+  partly_unsupported: "Part of the question has no support in the documents.",
+  low_confidence: "Confidence is low.",
+  second_check_unavailable: "The second check could not run, so read the quotes with extra care.",
+  tool_failure: "A lookup failed, so something could not be verified.",
+  suspicious_document_text_removed: "A document contained text that tried to instruct the AI. It was removed.",
+  identifiers_redacted_from_query: "Personal identifiers were removed from your question.",
+  output_failed_validation: "The draft answer failed the automatic checks.",
+  policy_answer_is_negative_check_wording: "This is a \u201cno\u201d answer, so read the policy wording yourself.",
+};
+const reason = r => { const m = r.match(/^visit_(.+)_outside_coverage$/); return m ? `The visit on ${m[1]} was outside the patient's coverage.` : REASONS[r] || r.replaceAll("_", " "); };
+function list(box, title, items) { if (!items.length) return; box.append(el("h2", title)); const ul = el("ul"); items.forEach(i => ul.append(el("li", i))); box.append(ul); }
+function show(r) {
+  const box = $("result"); box.replaceChildren();
+  box.append(el("p", `${STATUS[r.status]}. Confidence: ${r.confidence}.`, "status " + r.status));
+  if (!r.claims.length) box.append(el("p", r.answer));
+  r.claims.forEach(c => {
+    const d = el("div", "", "claim"); d.append(el("p", c.text));
+    c.citations.forEach(x => { const b = el("blockquote", `\u201c${x.quote}\u201d `); b.append(el("span", x.chunk_id, "soft")); d.append(b); });
+    if (c.meat.length) d.append(el("div", "MEAT evidence: " + c.meat.join(", "), "soft"));
+    if (c.tool_refs.length) d.append(el("div", "Checked with: " + r.tool_calls.filter(t => c.tool_refs.includes(t.ref)).map(t => t.name).join(", "), "soft"));
+    box.append(d);
+  });
+  list(box, "What is missing", r.missing_information);
+  list(box, "Before you rely on this", r.review_reasons.map(reason));
+  const raw = el("details"); raw.append(el("summary", "Full JSON response"), el("pre", JSON.stringify(r, null, 2))); box.append(raw);
+}
+let latest = 0;
+const busy = on => document.querySelectorAll("#go, .examples button").forEach(b => b.disabled = on);
+async function ask(q) {
+  const mine = ++latest;
+  const box = $("result"); box.hidden = false; busy(true);
+  box.replaceChildren(el("p", "Reading the documents. This usually takes a few seconds, but can take up to a minute when the free model is busy."));
+  try {
+    const res = await fetch("/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: q }) });
+    const data = await res.json().catch(() => ({ detail: "Something went wrong on our side. Please try another question." }));
+    if (mine !== latest) return;
+    if (res.ok) show(data);
+    else box.replaceChildren(el("p", typeof data.detail === "string" ? data.detail : "Please enter a question of 3 to 1,000 characters.", "error"));
+  } catch { box.replaceChildren(el("p", "The service could not be reached. Check your connection and try again.", "error")); }
+  if (mine === latest) busy(false);
+}
+$("form").addEventListener("submit", e => { e.preventDefault(); ask($("q").value.trim()); });
+fetch("/examples").then(r => r.json()).then(x => x.forEach(q => { const b = el("button", q); b.type = "button"; b.onclick = () => { $("q").value = q; $("q").focus(); ask(q); }; $("examples").append(b); }));
+fetch("/documents").then(r => r.json()).then(x => { let last; x.forEach(c => { if (c.title !== last) $("docs").append(el("h2", last = c.title)); const p = el("p"); p.append(el("strong", c.section + ": "), c.text + " ", el("span", c.chunk_id, "soft")); $("docs").append(p); }); });
+</script>
+</body>
+</html>
