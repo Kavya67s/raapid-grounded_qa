@@ -66,7 +66,7 @@ I also tested the checks with wrong claims that have real quotes. Each set has 1
 
 ## Cost and scale
 
-Over the two final runs, a question that reached the model used 5,903 input and 1,549 output tokens on average and took 22 seconds, second reader included. The slowest took 56, because the model thinks for a long time and sometimes needs a repair. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $91 a month. With thousands of documents a day, the tokens-per-minute limit comes first, so I would put a queue in front.
+On the 10 main questions, a question that reached the model used 5,903 input and 1,549 output tokens on average and took 22 seconds, second reader included. The 3 harder ones took 47 on average, and the slowest took 115. The model thinks for a long time, and 8 of 32 answers needed a repair, which is too many. At $0.33 and $0.71 per million tokens (gpt-oss-120b, the higher of two listed prices), 1,000 questions a day would cost about $91 a month. With thousands of documents a day, the tokens-per-minute limit comes first, so I would put a queue in front.
 
 ## Known limits
 
