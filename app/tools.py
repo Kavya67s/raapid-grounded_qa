@@ -74,10 +74,12 @@ def execute(name: str, raw_args: str, patient: str | None = None) -> dict:
         # The model must not reach records of anyone but the patient in the question.
         return {"ok": False, "error": "access denied: only the patient named in the question may be checked"}
 
+    tool = REGISTRY[name]   # picked now, so a late call cannot land in another function
+
     def call() -> dict:
         if os.getenv("SIMULATE_TOOL_TIMEOUT") == name:  # fault injection for demos and tests
             time.sleep(config.TOOL_TIMEOUT_S + 0.5)
-        return REGISTRY[name](**args)
+        return tool(**args)
 
     for _ in range(2):
         try:
