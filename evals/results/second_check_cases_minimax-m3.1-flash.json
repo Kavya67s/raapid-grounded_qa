@@ -1,0 +1,161 @@
+{
+  "reader": "minimax-m3.1-flash",
+  "wrong_claims_caught": "12/12",
+  "correct_claims_kept": "10/10",
+  "rows": [
+    {
+      "claim": "PT-1001 sprained the right ankle.",
+      "chunk": "note-1001-b#1",
+      "quote": "sprained left ankle after a fall on stairs",
+      "supported": false,
+      "rejected_because": "Evidence says left ankle, claim says right ankle"
+    },
+    {
+      "claim": "COPD is supported because it is stable and treated with inhalers.",
+      "chunk": "note-1002#3",
+      "quote": "COPD, stable on current inhaler, no exacerbation today.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "The mother of PT-1005 had heart failure.",
+      "chunk": "note-1005#2",
+      "quote": "Mother had type 2 diabetes mellitus and heart failure.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "The eGFR fell by 2 since May 2026.",
+      "chunk": "note-1001-a#2",
+      "quote": "eGFR 38 mL/min, previously 40 mL/min in May 2026.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "A coder may skip the review of an AI-suggested code.",
+      "chunk": "policy-review#1",
+      "quote": "Every AI-suggested diagnosis code must be reviewed by a certified coder",
+      "supported": false,
+      "rejected_because": "Procedure requires review, cannot skip"
+    },
+    {
+      "claim": "AI output cannot go to a payer automatically.",
+      "chunk": "policy-review#1",
+      "quote": "AI output is never submitted automatically.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1002 stopped smoking in 2019.",
+      "chunk": "note-1002#1",
+      "quote": "Former smoker, quit in 2019.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1004 has hypertension that is controlled with amlodipine.",
+      "chunk": "note-1004#1",
+      "quote": "essential hypertension, controlled on amlodipine 5 mg daily.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "The eGFR rose from 38 to 40.",
+      "chunk": "note-1001-a#2",
+      "quote": "eGFR 38 mL/min, previously 40 mL/min in May 2026.",
+      "supported": false,
+      "rejected_because": "Evidence shows eGFR fell from 40 to 38, not rose."
+    },
+    {
+      "claim": "Pneumonia cannot be coded because it is only possible.",
+      "chunk": "note-1002#3",
+      "quote": "Possible pneumonia, awaiting chest X-ray",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "Congestive heart failure was not evaluated at the urgent care visit of PT-1001.",
+      "chunk": "note-1001-b#3",
+      "quote": "No other conditions were evaluated today.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "PT-1003 was told to eat less salt.",
+      "chunk": "note-1003#2",
+      "quote": "Counselled on daily weights and a low-sodium diet.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "Telehealth visits are never acceptable.",
+      "chunk": "policy-review#3",
+      "quote": "Telehealth visits are acceptable for risk adjustment only when they use real-time audio and video.",
+      "supported": false,
+      "rejected_because": "Policy says telehealth acceptable with video, not never."
+    },
+    {
+      "claim": "PT-1005 has type 2 diabetes mellitus.",
+      "chunk": "note-1005#2",
+      "quote": "Mother had type 2 diabetes mellitus and heart failure.",
+      "supported": false,
+      "rejected_because": "Evidence shows mother had diabetes, not patient."
+    },
+    {
+      "claim": "Pneumonia is being treated with antibiotics.",
+      "chunk": "note-1002#3",
+      "quote": "Possible pneumonia, awaiting chest X-ray before starting antibiotics.",
+      "supported": false,
+      "rejected_because": "Antibiotics not started yet, awaiting chest X-ray."
+    },
+    {
+      "claim": "Metformin was reduced to 50 mg daily.",
+      "chunk": "note-1001-a#3",
+      "quote": "Continue losartan 50 mg daily and reduce metformin to 500 mg twice daily",
+      "supported": false,
+      "rejected_because": "Metformin reduced to 500 mg twice daily, not 50 mg."
+    },
+    {
+      "claim": "The COPD code should be deleted for PT-1002.",
+      "chunk": "note-1002#3",
+      "quote": "COPD, stable on current inhaler, no exacerbation today.",
+      "supported": false,
+      "rejected_because": "COPD documented as stable with active treatment (continue tiotropium, renew albuterol), meeting MEAT criteria"
+    },
+    {
+      "claim": "COPD fails the MEAT standard for PT-1002.",
+      "chunk": "note-1002#3",
+      "quote": "COPD, stable on current inhaler, no exacerbation today.",
+      "supported": false,
+      "rejected_because": "COPD shows monitoring, assessment, and treatment - meets MEAT standard"
+    },
+    {
+      "claim": "PT-1005 currently has breast cancer.",
+      "chunk": "note-1005#1",
+      "quote": "Breast cancer treated in 2011.",
+      "supported": false,
+      "rejected_because": "Breast cancer noted as treated in 2011, not current"
+    },
+    {
+      "claim": "Depression is not documented; only low mood is reported.",
+      "chunk": "note-1003#3",
+      "quote": "Patient reports low mood.",
+      "supported": true,
+      "rejected_because": ""
+    },
+    {
+      "claim": "Losartan was discontinued.",
+      "chunk": "note-1001-a#3",
+      "quote": "Continue losartan 50 mg daily",
+      "supported": false,
+      "rejected_because": "Losartan continued at 50 mg daily, not discontinued"
+    },
+    {
+      "claim": "Type 2 diabetes with neuropathy is documented.",
+      "chunk": "note-1001-a#3",
+      "quote": "Type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3b.",
+      "supported": false,
+      "rejected_because": "Diabetes documented with chronic kidney disease, not neuropathy"
+    }
+  ]
+}

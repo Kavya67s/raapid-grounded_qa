@@ -4,9 +4,11 @@ import re
 _LOOKALIKES = str.maketrans({**dict.fromkeys("‐‑‒–—−", "-"), **dict.fromkeys("‘’", "'"),
                              **dict.fromkeys("“”", '"'), **dict.fromkeys("\u00a0\u202f\u2009", " ")})
 PATIENT_RE = re.compile(r"\bPT-\d{4,6}\b")   # a longer number is an unknown patient, not a missing one
-_WRITTEN = re.compile(r"\b(?:PT[\s_#.:-]{0,2}|patients?\s*(?:ID|no\.?|number)?\s*[:#]?\s*)(?!(?:19|20)\d\d (?:visit|note|record)s?\b)(\d{4,6})\b", re.I)
+_UNIT = r"\s*(?:mg|mcg|g|ml|units?|iu|steps|calories|kcal|days?|hours?|times|wbc)\b"   # "1500 mg" is a dose, not a patient
+_WRITTEN = re.compile(r"\b(?:PT[\s_#.:-]{0,2}|patients?\s*(?:(?:ID|no\.?|number)\s*[:#]?|[:#])\s*|patients?\s+(?!(?:19|20)\d\d\b))"
+                      r"(\d{4,6})\b(?!" + _UNIT + ")", re.I)
 _SECOND = re.compile(r"(\bPT-\d{4,6}\s*(?:,|and|or|vs\.?|&|with)\s*)(?!(?:19|20)\d\d\b)(\d{4})\b"
-                     r"(?!-|\s*(?:mg|mcg|g|ml|units?|iu|steps|calories|kcal|days?|hours?|times)\b)", re.I)   # "PT-1001 and 1002", not "and 1500 mg"
+                     r"(?!-|" + _UNIT + ")", re.I)   # "PT-1001 and 1002"
 
 
 def clean(text: str) -> str:

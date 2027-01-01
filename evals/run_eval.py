@@ -9,6 +9,7 @@ python -m evals.run_eval --retrieval-only  no model: do the expected documents c
 import argparse
 import json
 import re
+import subprocess
 import sys
 import time
 
@@ -77,6 +78,15 @@ def result_name(a) -> str:
     return "retrieval" if a.retrieval_only else f"{'fresh' if a.fresh else 'live'}_{a.prompt}_{config.LLM_MODEL.split('/')[-1]}".replace(":", "-")
 
 
+def commit() -> str:
+    """The code version that gave these answers, so that a result cannot be mistaken for a newer one."""
+    try:
+        run = lambda *args: subprocess.run(["git", *args], cwd=config.ROOT, capture_output=True, text=True).stdout.strip()
+        return run("rev-parse", "--short", "HEAD") + (" + local changes" if run("status", "--porcelain", "app", "data") else "")
+    except OSError:
+        return "unknown"
+
+
 def unfinished(a):
     return config.ROOT / "evals" / "results" / f"{result_name(a)}.unfinished.json"
 
@@ -95,7 +105,7 @@ def main() -> int:
         return 0
     cases = json.loads((config.ROOT / "evals" / ("fresh_cases.json" if a.fresh else "cases.json")).read_text(encoding="utf-8"))
     qa = GroundedQA()
-    rows, retried, earlier = [], [], {}
+    rows, retried, earlier, version = [], [], {}, commit()
     if a.resume:
         if not unfinished(a).exists():
             print("Nothing to resume: no unfinished run for this model and question set.")
@@ -137,7 +147,7 @@ def main() -> int:
                   f"(plus {mean('retry_wait_ms') / 1000:.1f}s rate-limit wait), "
                   f"cost ${mean('estimated_cost_usd'):.5f}, repairs {sum(x['repairs'] for x in u)}")
     path.write_text(json.dumps(
-        {"model": None if a.retrieval_only else config.LLM_MODEL,
+        {**({} if a.retrieval_only else {"commit": version}), "model": None if a.retrieval_only else config.LLM_MODEL,
          "second_reader": config.SECOND_CHECK_MODEL if config.SECOND_CHECK and not a.retrieval_only else None, "passed": passed, "total": len(rows), "retried_after_outage": retried, "rows": rows}, indent=2), encoding="utf-8")
     return 0 if passed == len(rows) else 1
 

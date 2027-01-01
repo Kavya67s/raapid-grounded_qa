@@ -20,7 +20,7 @@ from .retrieval import CHART_TERMS, ISO_DATE, TASK_TERMS, tokenize
 from .schema import Claim, ModelAnswer, ToolCall
 from .text import PATIENT_RE, clean, patient_ids
 from .tools import ICD
-from .wording import (COVERAGE, MEAT_CUES, NEGATION, NOT_CURRENT, PAST_TENSE, SUPPORT, UNCERTAIN,
+from .wording import (COVERAGE, MEAT_CUES, NEGATION, NO_HCC, NOT_CURRENT, PAST_TENSE, SUPPORT, UNCERTAIN,
                       WEAK_SECTION, is_denial, positive_part, says_yes)
 
 DOTTED_CODE = re.compile(r"\b[A-TV-Z]\d[0-9A-Z]\.[0-9A-Z]{1,4}\b", re.I)
@@ -166,7 +166,7 @@ def gather(claim: Claim, chunks: dict[str, Chunk], good_tools: dict[str, ToolCal
         problems.append("[coverage_not_checked] call check_eligibility before saying anything about coverage.")
 
     codes = find_codes(claim.text)
-    no_hcc = re.search(r"\b(?:no|not|without)\b[^,;.]{0,20}\bHCC\b(?! ?\d)", claim.text, re.I)   # "I10 has no HCC" is a table fact
+    no_hcc = NO_HCC.search(claim.text)
     asserts = bool(codes or SUPPORT.search(claim.text)) and not (no_hcc and not says_yes(claim.text)) and not is_definition(claim.text, codes)
     f = Facts(claim, patient, chunks, looked_up, " ".join(json.dumps(t.output) for t in refs), cited, codes,
               asserts, is_denial(claim.text, asserts))
@@ -229,15 +229,12 @@ def check_positive(f: Facts) -> list[str]:
     only_maybe = any(f.subject & set(tokenize(p)) - sure for p in parts if UNCERTAIN.search(p))
     if (only_maybe or all(UNCERTAIN.search(e.part) for e in about)) and (f.asserts or not UNCERTAIN.search(f.text)):
         problems.append("[uncertain_diagnosis] the note only calls this possible or suspected.")
-    # "CKD and heart failure are supported": one may be assessed while the other is only on the list.
-    on_list, elsewhere = ({t for c, q in f.cited if c.doc_type == "clinical_note" and ("problem list" in c.section.lower()) == listed
-                           for t in tokenize(q)} for listed in (True, False))
-    only_listed = f.asserts and f.subject & on_list - elsewhere
+    only_listed, only_past = weakly_shown(f)
     if only_listed or all("problem list" in e.chunk.section.lower() for e in about) and (
             f.asserts or "problem list" not in f.text.lower()):
         problems.append("[problem_list_only] this appears only on a problem list, which is not support. Say so.")
-    elif f.patient and not PAST_TENSE.search(f.text) and all(
-            NOT_CURRENT.search(e.sentence) or WEAK_SECTION.search(e.chunk.section) for e in about) and (
+    elif f.patient and not PAST_TENSE.search(f.text) and (only_past or all(
+            NOT_CURRENT.search(e.sentence) or WEAK_SECTION.search(e.chunk.section) for e in about)) and (
             f.asserts or "problem list" not in f.text.lower()):
         problems.append("[not_current] the quote describes past or family history, not a current condition.")
     if f.patient and f.asserts and not shown_meat(f):
@@ -249,6 +246,23 @@ def check_positive(f: Facts) -> list[str]:
         if stage and stage.group() not in normalize(f.quotes):
             problems.append(f"[stage_mismatch] {code} means {stage.group()}, which the quotes do not say.")
     return problems
+
+
+def weakly_shown(f: Facts) -> tuple[set[str], set[str]]:
+    """"CKD and heart failure are supported": one may be assessed while the other is only on the problem
+    list, or only in the past. Returns the words of the claim that have no better evidence."""
+    if not f.asserts:
+        return set(), set()
+    listed, past, strong = set(), set(), set()
+    for c, q in f.cited:
+        for s in quoted_sentences(c, q) if c.doc_type == "clinical_note" else []:
+            group = (listed if "problem list" in c.section.lower() else
+                     past if WEAK_SECTION.search(c.section) or NOT_CURRENT.search(s) else strong)
+            group |= set(tokenize(s))
+    # "CKD is supported; heart failure is only on the problem list" is right about heart failure.
+    said = " ".join(p for p in re.split(r"[;,]", f.text) if "problem list" not in p.lower())
+    subject = f.subject & set(tokenize(" ".join([said] + [ICD[c]["description"] for c in f.codes if c in ICD])))
+    return subject & listed - strong, subject & past - strong - listed
 
 
 def wrong_hcc(f: Facts) -> list[str]:
@@ -265,9 +279,13 @@ def description_words(code: str) -> set[str]:
 
 
 def less_specific_codes(f: Facts) -> list[str]:
-    """E11.9 is wrong if the quoted sentence describes E11.22, a more exact code of the same category."""
-    sentences = [set(tokenize(s)) for c, q in f.cited if c.doc_type == "clinical_note" for s in quoted_sentences(c, q)]
-    better = {(c, other) for c in f.codes & set(ICD) for other in ICD if f.asserts and other[:3] == c[:3]
+    """E11.9 is wrong if a quoted sentence clearly describes E11.22, a more exact code of the same category."""
+    sentences = [set(tokenize(s)) for c, q in f.cited if c.doc_type == "clinical_note" and not WEAK_SECTION.search(c.section)
+                 for s in quoted_sentences(c, q) if not any(p.search(s) for p in (NEGATION, UNCERTAIN, NOT_CURRENT))]
+    # A bare "HCC 38" stands for the codes that map to it.
+    named = f.codes & set(ICD) or {c for c, row in ICD.items() if row["mock_hcc"] and re.search(rf"\b{row['mock_hcc']}\b", f.text, re.I)}
+    better = {(c, other) for c in named for other in ICD if f.asserts and other[:3] == c[:3]
+              and (c in f.codes or ICD[c]["mock_hcc"] != ICD[other]["mock_hcc"])
               and description_words(c) < description_words(other) and any(description_words(other) <= s for s in sentences)}
     return [f"[less_specific_code] the note supports {other}, which is more specific than {c}." for c, other in sorted(better)]
 
@@ -318,7 +336,8 @@ def dates_in(text: str) -> set[str]:
     """Dates as YYYY-MM-DD. 10/05/2026 is read the US way, as October 5; 25/12/2026 can only be December 25."""
     found = {d.replace("/", "-") for d in re.findall(r"\b\d{4}[-/]\d{2}[-/]\d{2}\b", text)}
     for a, b, year in re.findall(r"(?<![\d/.-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?![\d/-])", text):
-        year = year if len(year) == 4 else f"20{year}"
+        if len(year) == 2:
+            year = ("19" if int(year) > 50 else "20") + year
         us, other = f"{year}-{int(a):02}-{int(b):02}", f"{year}-{int(b):02}-{int(a):02}"
         found.add(us if is_date(us) else other)
     names = "|".join(MONTHS)
@@ -338,7 +357,7 @@ def months_in(text: str) -> set[str]:
 
 def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
     """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
-    if re.match(r"\W*(?:start|stop|take|give|prescribe|increase|reduce|continue)\b", item, re.I):
+    if re.match(r"\W*(?:start|stop|take|give|prescribe|increase|reduce|continue|consider|try)\b(?! (?:of|date|time)\b)", item, re.I):
         return True   # advice
     if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I) or says_yes(item):
         return not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item)

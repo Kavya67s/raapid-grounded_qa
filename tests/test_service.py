@@ -1555,3 +1555,56 @@ def test_reader_gets_only_the_lookups_a_claim_cites():
 
 def test_prompt_forbids_a_diagnosis_from_a_lab_value():
     assert "never infer a diagnosis from a lab value" in (config.ROOT / "app" / "prompts" / "v2.txt").read_text(encoding="utf-8").lower()
+
+
+# ---- Two facts in one sentence ----
+
+@pytest.mark.parametrize("patient,text,ids,lookup,rule", [
+    ("PT-1001", "Hypertension should not be coded, so I50.22 congestive heart failure is supported for PT-1001.",
+     ["note-1001-b#2"], "heart failure", "problem_list_only"),
+    ("PT-1002", "Sepsis cannot be coded and pneumonia J18.9 is supported for PT-1002.",
+     ["note-1002#3"], "pneumonia", "uncertain_diagnosis"),
+    ("PT-1005", "Pneumonia and essential hypertension are supported for PT-1005.",
+     ["note-1005#1", "note-1005#5"], None, "not_current"),
+    ("PT-1001", "HCC 38 applies to PT-1001.", ["note-1001-a#3"], "E11", "less_specific_code"),
+])
+def test_second_fact_in_a_sentence_is_checked_too(patient, text, ids, lookup, rule):
+    claim = {"text": text, "citations": [whole(i) for i in ids], "tool_refs": ["T1"] if lookup else [], "meat": ["treated"]}
+    steps = ([tool("icd10_lookup", query=lookup)] if lookup else []) + [answer(claim)] * 3
+    r = GroundedQA(ScriptedLLM(*steps)).ask(f"What is supported for {patient}?")
+    assert r.status == "error" and rule in r.rejected_checks
+
+
+def test_saying_what_is_only_on_the_problem_list_is_allowed():
+    claim = {"text": "Chronic kidney disease is supported for PT-1001; congestive heart failure is only on the problem list.",
+             "citations": [whole("note-1001-a#3"), whole("note-1001-b#2")], "tool_refs": [], "meat": ["treated"]}
+    assert GroundedQA(ScriptedLLM(answer(claim))).ask("What is supported for PT-1001?").status == "answered"
+
+
+def test_a_code_without_hcc_does_not_trigger_the_coverage_warning():
+    claim = {"text": "I10 has no HCC.", "citations": [whole("note-1002#3")], "tool_refs": ["T1"], "meat": []}
+    r = GroundedQA(ScriptedLLM(tool("icd10_lookup", query="I10"), answer(claim))).ask("Does I10 of PT-1002 have an HCC?")
+    assert not [x for x in r.review_reasons if "coverage" in x]
+
+
+def test_denied_complication_does_not_make_a_code_less_specific():
+    from app.chunking import Chunk
+    from app.schema import Citation, Claim
+    from app.validation import gather, less_specific_codes
+    for note, problems in (("Type 2 diabetes mellitus, stable. No type 2 diabetes mellitus with diabetic chronic kidney disease.", 0),
+                           ("Type 2 diabetes mellitus with diabetic chronic kidney disease, stable.", 1)):
+        c = Chunk("n#1", "n", "clinical_note", "PT-1001", "t", "Assessment", note)
+        claim = Claim(text="E11.9 is supported for PT-1001.", citations=[Citation(chunk_id="n#1", quote=note)], tool_refs=[], meat=[])
+        assert len(less_specific_codes(gather(claim, {"n#1": c}, {}, {"E11.9"}, "PT-1001", []))) == problems
+
+
+@pytest.mark.parametrize("text,ids", [("PT-1001 with 5000 WBC", {"PT-1001"}), ("patient 2026 clinic", set()),
+                                      ("patient 1000 mg dose", set()), ("Compare PT-1001 with 1002", {"PT-1001", "PT-1002"})])
+def test_numbers_that_are_not_patients(text, ids):
+    from app.text import patient_ids
+    assert patient_ids(text) == ids
+
+
+def test_old_two_digit_year():
+    from app.validation import dates_in
+    assert dates_in("03/14/99") == {"1999-03-14"}

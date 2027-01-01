@@ -18,6 +18,8 @@ PAST_TENSE = re.compile(r"\b(history|past|previous|previously|former|formerly|re
                         r"in (?:19|20)\d\d)\b", re.I)   # the claim itself says it is not current
 WEAK_SECTION = re.compile(r"problem list|\bpmh\b|past (?:medical )?history|medical history|family history", re.I)
 
+NO_HCC = re.compile(r"\b(?:no|not|without)\b[^,;.]{0,20}\bHCC\b(?! ?\d)", re.I)   # "I10 has no HCC" is a table fact
+
 # A claim that a diagnosis holds or may be billed, as opposed to a plain fact from the chart.
 SUPPORT = re.compile(r"\b(supported|HCC|submittable|confirmed(?! by (?:an? )?(?:PCR|test|culture|biopsy|x-ray|spirometry|echocardiogram)\b)|(?:can|may|should|must) be (?:coded|submitted|reported))\b", re.I)
 _YES = re.compile(
@@ -57,7 +59,7 @@ def _has_yes(text: str) -> bool:
     return False
 
 
-_TURN = re.compile(r";|\b(?:but|however|though|although)\b", re.I)
+_TURN = re.compile(r"[;,]|\b(?:but|however|though|although|and|so|instead)\b", re.I)
 _NAMED_YES = re.compile(r"\b[A-Z]\d\d(?:\.\w+)?\b|\b(?:is|are) (?:supported|confirmed)\b")
 
 

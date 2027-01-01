@@ -15,7 +15,7 @@ from .retrieval import Hit, VectorStore
 from .schema import Claim, ModelAnswer, ServiceResponse, Source, ToolCall, Usage, answer_schema
 from .text import clean, patient_ids
 from .validation import check_grounding, find_codes, parse, rule_names
-from .wording import NEGATION, SUPPORT, is_denial
+from .wording import NEGATION, NO_HCC, SUPPORT, is_denial
 
 log = logging.getLogger("grounded_qa")
 
@@ -210,7 +210,8 @@ class GroundedQA:
     def _coverage_warnings(claims: list[Claim], patient: str, hits: list[Hit]) -> list[str]:
         """A supported code is still not submittable if the visit fell outside coverage."""
         titles = {h.chunk.chunk_id: h.chunk.title for h in hits if h.chunk.patient_id == patient}
-        if not any((find_codes(c.text) or SUPPORT.search(c.text)) and not is_denial(c.text, True) for c in claims):
+        if not any((find_codes(c.text) or SUPPORT.search(c.text)) and not is_denial(c.text, True)
+                   and not NO_HCC.search(c.text) for c in claims):
             return []   # nothing here is meant for submission
         # The code and the note quote may be in different claims, so look at every cited note.
         dates = {m.group() for c in claims for x in c.citations
