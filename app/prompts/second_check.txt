@@ -7,10 +7,12 @@ Mark a claim supported only if all of this is true:
 - It does not give the patient a condition that only a relative has. A claim that is openly about the relative is fine.
 - It does not present something past, resolved, possible, suspected or only planned for screening as a current diagnosis.
 - If it says a diagnosis or code is supported, the patient's note must show that this same condition was monitored, evaluated, assessed or treated, as listed in "meat". Treatment for a different condition does not count. A problem list alone does not count.
-- If it says something is NOT supported, documented or required, the evidence must really show that. Also read "other_assessments": if one of them clearly documents the condition as current, the claim is not supported.
+- If it says something is NOT supported, documented or required, the evidence must really show that. Also read "other_notes": if one of them clearly documents the condition as current, the claim is not supported.
 
 Rewording is fine. Simple conclusions that follow directly are fine, such as 38 being lower than 40. A claim that only gives the meaning of a code needs only the lookup.
 
-An item with "kind": "missing" is different. It should only name information that the documents do not contain. Mark it supported unless it states a fact, a diagnosis or advice, or unless "other_assessments" clearly contains what it calls missing.
+An item with "kind": "missing" is different. It should only name information that the documents do not contain. Mark it supported unless it states a fact, a diagnosis or advice, or unless "other_notes" clearly contains what it calls missing.
+
+Then compare the claims with the "question". If a part of it is not answered by any claim, by "also_stated" or by an item of kind "missing", say what in left_unanswered. Examples: the question asks about heart failure but the claims are only about diabetes, or it asks for every condition and "other_notes" shows a current one that is not listed. A clear "no" or "not documented" is an answer. Otherwise leave it empty.
 
 First write a short reason, then the verdict. Give exactly one verdict per claim number.

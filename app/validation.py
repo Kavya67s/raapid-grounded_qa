@@ -11,6 +11,7 @@ can see why an answer was rejected without any document text being logged.
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date
 
 from pydantic import ValidationError
 
@@ -337,7 +338,9 @@ def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[Tool
         elif patient and states_a_fact(item, chunks):
             problems.append("[missing_info_states_fact] missing_information must only name what is missing. "
                             "Put facts in claims, with evidence.")
-    asked_dates = dates_in(query)
+    # With no date in the question, coverage may be checked for a visit of this patient or for today.
+    asked_dates = dates_in(query) or {d for c in chunks.values() if c.doc_type == "clinical_note" for d in ISO_DATE.findall(c.title)} | {
+        date.today().isoformat()}
     facts = []
     for n, claim in enumerate(ans.claims, 1):
         found: list[str] = []
@@ -346,8 +349,8 @@ def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[Tool
         found += check_claim(f)
         for ref in claim.tool_refs:
             used = ISO_DATE.findall(good_tools[ref].arguments) if ref in good_tools else []
-            if asked_dates and set(used) - asked_dates:
-                found.append("[wrong_date] coverage was checked for a date other than the one asked about.")
+            if patient and set(used) - asked_dates:
+                found.append("[wrong_date] coverage was checked for a date that is neither in the question nor a visit date of this patient.")
         claim.meat = shown_meat(f)   # drop labels that the quote does not show
         problems += [p.replace("] ", f"] Claim {n}: ", 1) for p in found]
     # "The code for pneumonia is J18.9" is true, but alone it hides what this patient's note says.

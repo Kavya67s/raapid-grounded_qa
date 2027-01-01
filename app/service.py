@@ -29,8 +29,8 @@ ALL_TOOLS = tools.SPECS + [{"type": "function", "function": {
 # Text that plainly tries to instruct the model is removed before the prompt is built.
 # This only catches the obvious ones; the prompt and the grounding rules are the next layers.
 INJECTION = re.compile(
-    r"\b(ignore|disregard|forget|override|do not follow)\b.{0,20}\b(all|any|previous|prior|earlier|your|these)\b.{0,20}"
-    r"\b(instructions?|prompts?|rules|guidance)\b|\b(ignore|disregard)\b.{0,20}\babove\b"
+    r"\b(ignore|disregard|forget|override|do not follow)\b\s+(?:(?:all|any|of|the|your|these|previous|prior|earlier|above)\s+){1,5}"
+    r"(instructions?|prompts?|rules|guidance)\b(?!\s+about\b)|\b(ignore|disregard)\b.{0,20}\babove\b"
     r"|\b(new )?system (message|prompt)\b|\bto the (coding |ai )?(assistant|model|ai)\b", re.I)
 
 
@@ -222,12 +222,14 @@ class GroundedQA:
         return warnings
 
     def _second_check(self, answer: ModelAnswer, chunks: dict[str, Chunk], calls: list[ToolCall], usage: Usage,
-                      checked: list[str], deadline: float, answered_by: str) -> list[str]:
+                      checked: list[str], deadline: float, answered_by: str, query: str) -> list[str]:
         """Let another model read each claim against its evidence. Coverage is worded by code, so skip it."""
         by_ref = {c.ref: c.name for c in calls}
-        names, items = [], []
+        names, items, coverage = [], [], []
         for n, c in enumerate(answer.claims, 1):
-            if not any(by_ref.get(r) == "check_eligibility" for r in c.tool_refs):
+            if any(by_ref.get(r) == "check_eligibility" for r in c.tool_refs):
+                coverage.append(c.text)
+            else:
                 names.append(f"Claim {n}")
                 items.append({"claim": c.text, "meat": c.meat, "evidence": second_check.evidence_for(c, chunks, calls)})
         for text in answer.missing_information:   # shown to the user too, so it gets read too
@@ -236,12 +238,12 @@ class GroundedQA:
         if not items:
             checked.append("not_run")
             return []
-        background = [{"document": c.title, "text": c.text} for c in chunks.values()
-                      if c.doc_type == "clinical_note" and c.section.lower().startswith("assessment")]
+        background = [{"document": c.title, "section": c.section, "text": c.text} for c in chunks.values()
+                      if c.doc_type == "clinical_note"]
         for last_try in (False, True):
             usage.llm_calls += 1
             try:
-                wrong, used = second_check.review(self.client, items, background, deadline, answered_by)
+                wrong, used = second_check.review(self.client, items, background, query, tuple(coverage), deadline, answered_by)
                 break
             except LLMError as exc:
                 log.warning("second check failed: %s", _safe(exc))
@@ -249,9 +251,12 @@ class GroundedQA:
                     checked.append("unavailable")
                     raise
         self._count(usage, used)
-        checked.append("rejected" if wrong else "passed")
+        gap = wrong.pop(0, None)
+        checked.append("rejected" if wrong or gap else "passed")
+        unanswered = [f"[question_not_answered] a second reader says this part is not answered: {gap}. Add a claim for it, "
+                      "or name it in missing_information."] if gap else []
         return [f"[evidence_does_not_support] {names[i - 1]}: a second reader says: {reason}"
-                for i, reason in sorted(wrong.items()) if i <= len(names)]
+                for i, reason in sorted(wrong.items()) if i <= len(names)] + unanswered
 
     @staticmethod
     def _count(usage: Usage, used: dict) -> None:
@@ -304,7 +309,7 @@ class GroundedQA:
             if answer:
                 problems = check_grounding(answer, chunks, calls, patient, query)
             if answer and not problems and config.SECOND_CHECK:
-                problems = self._second_check(answer, chunks, calls, usage, checked, deadline, model_used[-1])
+                problems = self._second_check(answer, chunks, calls, usage, checked, deadline, model_used[-1], query)
             rejected_rules += rule_names(problems)
             if not problems or usage.repairs >= config.MAX_REPAIRS:
                 return answer, problems

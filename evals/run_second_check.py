@@ -63,7 +63,7 @@ def main() -> None:
         client, reasons = ChatClient(), []
         for start in range(0, len(cases), a.batch):
             reasons += by_model(client, cases[start:start + a.batch], chunks)
-        reader = config.SECOND_CHECK_MODEL.split("/")[-1]
+        reader = config.SECOND_CHECK_MODEL.split("/")[-1].replace(":", "-")   # ":" is not allowed in Windows file names
     rows = [{**c, "rejected_because": r} for c, r in zip(cases, reasons)]
     for r in rows:
         if bool(r["rejected_because"]) == r["supported"]:

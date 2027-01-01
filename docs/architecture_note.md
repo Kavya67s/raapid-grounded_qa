@@ -22,7 +22,7 @@ A question goes through these steps:
 
 ## Prompts
 
-Both versions are in `app/prompts/`, and both get the same one-line example of the answer format. v1 was deliberately basic: answer from the context and cite it. v2 adds what v1 left open: no outside knowledge, word-for-word quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data and not instructions. Both passed all ten questions on the same model, and v2 used about 50% more input tokens and needed three repairs against one, so I cannot claim v2 is better on this set. I keep it because it states the MEAT and "possible" rules that v1 leaves to chance, but that still needs a harder test set to prove.
+Both versions are in `app/prompts/`, and both get the same one-line example of the answer format. v1 was deliberately basic: answer from the context and cite it. v2 adds what v1 left open: no outside knowledge, word-for-word quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data and not instructions. Both passed all ten questions on the same model, and v2 used about 50% more input tokens and needed three repairs against one, so I cannot claim v2 is better on this set. I keep it because it spells out the MEAT and "possible" rules, but only a harder test set could prove its value.
 
 ## Grounding and guardrails
 
@@ -30,11 +30,11 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets each claim with its evidence and says whether it holds. A model never checks its own answer. It can see that "losartan was discontinued" is wrong when the note says "continue". If it cannot run, the answer is withheld.
 
-**What I removed.** I first tried to catch wrong meaning with more word rules. Each new rule also rejected some correct answers, and reworded mistakes still got through. When I measured the second reader against them, it was clearly better, so I deleted the rules that only guessed.
+**What I removed.** I first tried to catch wrong meaning with more word rules. Each new rule also rejected some correct answers, and reworded mistakes still got through. The second reader measured clearly better, so I deleted the rules that only guessed.
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record. If the note is unclear, the question goes back to the provider.
 
-**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model is tried after one failure. The service either recovers or says that it could not answer.
+**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model is tried after one failure.
 
 **PHI.** Everything here is synthetic. The service redacts formatted identifiers in questions (SSN, phone, email, date of birth, MRN, Medicare ID) and logs no question or answer text. It does not catch names or addresses, and it does not redact documents. Real charts would need a BAA and zero retention with the model provider, or a private model, plus proper de-identification, encryption and per-patient access control.
 
@@ -55,10 +55,12 @@ The live runs are from an older version, before the second reader and the fixes 
 |---|---|---|
 | First set | 3/12, 10/10 | 12/12, 9/10 (qwen3.8-27b) |
 | New set, written after the reader's prompt | 3/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
-| Yes/no mix-ups | 0/12, 10/10 | not run yet |
-| ICD-10 codes and HCCs | 8/12, 9/10 | not run yet |
+| Yes/no mix-ups | 0/12, 10/10 | 11/12, 10/10 (gemma-4-26b) |
+| ICD-10 codes and HCCs | 8/12, 9/10 | 12/12, 9/10 (gemma-4-26b) |
 
-**These numbers looked better than the system was.** When I attacked it on purpose, the word "without" in a claim switched off most checks, and "List every HCC supported for PT-1001" gave a confident wrong answer. Both are fixed and tested, and they are why the second reader exists. My ten questions were too easy to find these problems, so I would not judge this system by 10/10.
+The one wrong claim that got through was a false "no": that COPD had no MEAT evidence.
+
+**These numbers looked better than the system was.** When I attacked it on purpose, the word "without" in a claim switched off most checks, and "List every HCC supported for PT-1001" gave a confident wrong answer. Both are fixed and tested, and they are why the second reader exists. My ten questions were too easy to find these problems.
 
 ## Cost and scale
 
@@ -75,4 +77,4 @@ The eight main questions that reached the model averaged 4,591 input and 462 out
 
 ## Taking it further at RAAPID
 
-First I need about 200 de-identified charts labelled by coders, with an agreed limit on unsupported codes. I would use them to measure the second reader properly and try a different model for it. After that: embeddings with per-patient access control, the current CMS-HCC tables with their hierarchies, and a review screen where each coder decision becomes new test data.
+First I need about 200 de-identified charts labelled by coders, with an agreed limit on unsupported codes. I would use them to measure both models properly. After that: embeddings with per-patient access control, the current CMS-HCC tables with their hierarchies, and a review screen where each coder decision becomes new test data.

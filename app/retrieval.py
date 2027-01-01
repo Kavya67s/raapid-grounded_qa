@@ -124,8 +124,10 @@ class VectorStore:
                 # question also carries the core standard.
                 docs = {h.chunk.doc_id for h in notes}
                 seen = {h.chunk.chunk_id for h in notes + policies}
+                chart_words = sum(len(c.text.split()) for c in self.chunks if is_note(c))
+                whole = chart_words <= config.SHORT_CHART_WORDS   # a short chart fits, so nothing is hidden from the model
                 extra = [Hit(c, round(self._score(topic or tokens, i), 3)) for i, c in enumerate(self.chunks)
-                         if c.chunk_id not in seen and (c.core or (
+                         if c.chunk_id not in seen and (c.core or (whole and is_note(c)) or (
                              (c.doc_id in docs or (about_chart and is_note(c))) and c.section.lower().startswith("assessment")))]
                 notes += extra
         kept, words = Hits(), 0

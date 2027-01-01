@@ -13,7 +13,8 @@ from .schema import Claim, ToolCall
 
 VERDICTS = {"type": "function", "function": {
     "name": "submit_verdicts", "description": "Give one verdict for every claim.",
-    "parameters": {"type": "object", "additionalProperties": False, "required": ["verdicts"], "properties": {
+    "parameters": {"type": "object", "additionalProperties": False, "required": ["verdicts", "left_unanswered"], "properties": {
+        "left_unanswered": {"type": "string", "description": "What the question asked that no claim or missing item covers. Empty if nothing."},
         "verdicts": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["claim", "reason", "supported"],
             "properties": {"claim": {"type": "integer"},
@@ -30,21 +31,26 @@ def evidence_for(claim: Claim, chunks: dict[str, Chunk], tools: list[ToolCall]) 
             "lookups": [t.output for t in tools if t.ref in claim.tool_refs]}
 
 
-def review(client, items: list[dict], background: list[dict], deadline: float | None = None,
-           answered_by: str | None = None) -> tuple[dict[int, str], dict]:
+def review(client, items: list[dict], background: list[dict], question: str = "", also_stated: tuple[str, ...] = (),
+           deadline: float | None = None, answered_by: str | None = None) -> tuple[dict[int, str], dict]:
     """items: [{"claim": text, "meat": [...], "evidence": {...}}]. Returns {claim number: reason} for
-    the unsupported ones, and the usage. Raises BadGeneration if there is no usable verdict for every claim."""
+    the unsupported ones, and the usage. Key 0 means that part of the question was left unanswered. Raises BadGeneration if there is no usable verdict for every claim."""
     numbered = [{"number": n, **item} for n, item in enumerate(items, 1)]
     message, usage = client.chat(
         [{"role": "system", "content": PROMPT},
-         {"role": "user", "content": json.dumps({"claims": numbered, "other_assessments": background})}],
+         {"role": "user", "content": json.dumps({
+             "question": question, "claims": numbered, "also_stated": also_stated, "other_notes": background})}],
         tools=[VERDICTS], force_tool="submit_verdicts", deadline=deadline, model=config.SECOND_CHECK_MODEL,
         avoid=answered_by)
     try:
-        rows = json.loads(message["tool_calls"][0]["function"]["arguments"])["verdicts"]
+        reply = json.loads(message["tool_calls"][0]["function"]["arguments"])
+        rows, gap = reply["verdicts"], str(reply.get("left_unanswered") or "").strip(" .")[:200]
         verdicts = {int(r["claim"]): (r["supported"], str(r["reason"])[:200]) for r in rows}
-        if set(verdicts) != set(range(1, len(items) + 1)) or any(type(ok) is not bool for ok, _ in verdicts.values()):
-            raise ValueError("a verdict is missing")
+        if len(rows) != len(items) or set(verdicts) != set(range(1, len(items) + 1)) or any(type(ok) is not bool for ok, _ in verdicts.values()):
+            raise ValueError("there must be exactly one verdict per claim")
     except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError) as exc:
         raise BadGeneration(f"unusable verdicts: {type(exc).__name__}") from exc
-    return {n: reason for n, (ok, reason) in verdicts.items() if not ok}, usage
+    wrong = {n: reason for n, (ok, reason) in verdicts.items() if not ok}
+    if question and gap and gap.lower() not in ("none", "nothing", "n/a", "empty"):
+        wrong[0] = gap
+    return wrong, usage

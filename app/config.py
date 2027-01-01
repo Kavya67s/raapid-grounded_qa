@@ -19,7 +19,7 @@ _load_dotenv()
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
 # Tried in order when the main model is rate limited or down. Comma separated, may be empty.
-LLM_FALLBACK_MODELS = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "").split(",") if m.strip()]
+LLM_FALLBACK_MODELS = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "openai/gpt-oss-20b,qwen/qwen3.8-27b").split(",") if m.strip()]
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 # USD per million tokens, used only for the cost estimate in each response.
 # Defaults: gpt-oss-120b as reported by price trackers for December 2026; confirm before budgeting.
@@ -38,6 +38,7 @@ TOP_K_POLICY = 3
 TOP_K_CHART = 6           # notes supplied when the question is about the whole chart
 MIN_SCORE = 0.16          # below this a chunk is treated as irrelevant
 MIN_SCORE_NOTE = 0.05     # lower, because notes are already limited to one patient
+SHORT_CHART_WORDS = 400   # a chart up to this size is sent whole
 CONTEXT_MAX_WORDS = 900   # hard budget for retrieved text in one prompt
 
 MAX_TOOL_ROUNDS = 4
