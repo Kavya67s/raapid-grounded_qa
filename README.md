@@ -54,10 +54,10 @@ SIMULATE_TOOL_TIMEOUT=icd10_lookup python -m app.cli --pretty "Which ICD-10 code
 
 1. Clean the question and hide things like phone numbers and SSNs.
 2. Search only the notes of the patient in the question, plus the policies.
-3. If a policy question matches nothing, stop here and say so. No model call is made. For a patient question, send that patient's short chart instead, because the words may just be different.
+3. If a policy question matches nothing, stop here and say so. No model call is made. For a patient question, send that patient's main sections instead, because the words may just be different.
 4. Send the matching parts to the model. It can call two tools: `icd10_lookup` and `check_eligibility`.
 5. Check the model's answer with code. Is the quote real? Was the code looked up? Is the quote about the same disease as the code? Does the note say "possible"?
-6. Ask a second, different model whether each quote really supports its claim. If it can't run, don't show the answer.
+6. Ask a second, different model whether each quote really supports its claim, and whether the question was answered. If it can't run, don't show the answer.
 7. If a check fails, tell the model what was wrong and let it try again, two times at most. If it still fails, don't show the answer.
 
 Every answer about a patient is marked for review by a certified coder.
@@ -97,7 +97,7 @@ On a free plan the live runs are slow because of rate limits. Full answers are s
 ## What it can't do yet
 
 - A wrong answer with a real quote can still get through. The code checks are simple, and the second check is a model that can be wrong too. That is why a coder has to review it.
-- The search also works on words. In a test with 24 reworded questions, it found the right part 20 times.
+- The search also works on words. In a test with 24 reworded questions, it found the right part 22 times.
 - It answers about one patient at a time and doesn't remember earlier questions.
 - If a code question matches no document, it says no, even when the code is in its lookup table.
 

@@ -16,7 +16,7 @@ A question goes through these steps:
 
 **Chunking.** I split by section before size, because the same words mean different things under "Problem list" and "Assessment and plan". Chunks hold up to 90 words with one sentence of overlap, since a citation should point to a few lines and not a page. Retrieved text is capped at 900 words, so a long document is never sent whole, though a very short note can fit in full. I would read a very long chart one encounter at a time and combine the cited results.
 
-**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service therefore gives the model that patient's short chart instead of claiming the fact is missing. Questions about codes also get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions that I did not tune on, the right chunk came back 20 times. I would add embeddings for long charts.
+**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 22 times. I would add embeddings for long charts.
 
 **Rules for what rules can settle.** Coverage is a yes/no fact, so code writes that sentence from the tool result and the model cannot get it backwards. Code also flags a suggested code if the visit falls outside coverage.
 
@@ -28,13 +28,13 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
 
-**Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets each claim with its evidence and says whether it holds. A model never checks its own answer. It can see that "losartan was discontinued" is wrong when the note says "continue". If it cannot run, the answer is withheld.
+**Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. It can see that "losartan was discontinued" is wrong when the note says "continue". If it cannot run, the answer is withheld.
 
 **What I removed.** I first tried to catch wrong meaning with more word rules. Each new rule also rejected some correct answers, and reworded mistakes still got through. The second reader measured clearly better, so I deleted the rules that only guessed.
 
 **Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record. If the note is unclear, the question goes back to the provider.
 
-**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model is tried after one failure.
+**When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model, if one is set, is tried after one failure.
 
 **PHI.** Everything here is synthetic. The service redacts formatted identifiers in questions (SSN, phone, email, date of birth, MRN, Medicare ID) and logs no question or answer text. It does not catch names or addresses, and it does not redact documents. Real charts would need a BAA and zero retention with the model provider, or a private model, plus proper de-identification, encryption and per-patient access control.
 
@@ -47,7 +47,7 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | Ten main questions, prompt v2 | qwen3.8-27b | 10/10 |
 | Ten main questions, prompt v1 | qwen3.8-27b | 10/10 |
 | Five questions written after tuning | gpt-oss-120b | 4/5 |
-| Offline tests | none needed | 251 pass |
+| Offline tests | none needed | 265 pass |
 
 The live runs are from an older version, before the second reader and the fixes below. I also tested both checks on four sets of claims, each with a real quote. Every set has 12 wrong and 10 correct claims:
 
