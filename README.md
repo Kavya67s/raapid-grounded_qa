@@ -101,7 +101,7 @@ python -m evals.run_second_check --set meaning   # live, 22 claims that are most
 python -m evals.run_second_check --set codes     # live, 22 claims about ICD-10 codes and HCCs
 ```
 
-On a free plan the live runs are slow because of rate limits. Full answers are saved in `evals/results/`.
+On a free plan the live runs are slow because of rate limits. Full answers from the two final runs are in `evals/results/`, and earlier runs are in `evals/results/older/`.
 
 ## What it can't do yet
 

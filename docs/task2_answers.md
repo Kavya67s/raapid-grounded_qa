@@ -2,15 +2,15 @@
 
 ## 1. Debug it
 
-This one happened in my own build. On the first live runs every answer came back as `error`, even though the right chunks and the right codes had been found.
+This happened in my own build. In my first live runs, every answer came back as `error`, even though the search and the codes were right.
 
-**How I saw it.** The service withholds anything that fails validation, so the symptom was an error and not a wrong answer. Printing the raw replies showed JSON that parsed fine but had the wrong shape: `"claim"` instead of `"text"`, and citations as plain strings instead of `{chunk_id, quote}`. Both repair attempts made the same mistake.
+**How I found it.** The service does not show an answer that fails validation, so I saw an error and not a wrong answer. I printed the raw replies. The JSON was valid but had the wrong shape: `"claim"` instead of `"text"`, and citations as plain strings instead of `{chunk_id, quote}`. Both repair attempts made the same mistake.
 
-**The bug.** Pydantic writes nested schemas as `$ref` pointers to a `$defs` section. The model behaved as if it never saw that section and guessed the field names. I put the nested parts inline, added a one-line example, and added a test that no `$ref` is left.
+**The bug.** Pydantic writes nested schemas as `$ref` pointers to a `$defs` section. The model acted as if it never saw that section, and it guessed the field names. I put the nested parts inline, added a one-line example, and wrote a test that no `$ref` is left.
 
-**The real flaw.** I assumed that sending a schema means the model knows the schema. My offline tests used replies I had written in the right shape, so they could never have caught it. What I would keep: validate on my side whatever the provider promises, run a small live test whenever the model or schema changes, and alert on the repair rate, because it climbs before users see errors.
+**The real mistake.** I thought that if I send a schema, the model knows the schema. My offline tests used replies that I wrote myself in the right shape, so they could never catch it. What I learned: always validate on my side, run a small live test when the model or schema changes, and watch the repair rate, because it goes up before users see errors.
 
-Cut-off JSON takes the same path. I chose not to auto-close it, because a shortened list of claims could silently lose a "not supported" finding.
+Cut-off JSON takes the same path. I do not auto-close it, because a shorter list of claims could lose a "not supported" finding and nobody would notice.
 
 ## 2. RAG vs. long-context vs. fine-tuning for HCC coding
 
@@ -24,14 +24,15 @@ Cut-off JSON takes the same path. I chose not to auto-close it, because a shorte
 
 ## 3. Cost and latency estimate
 
-**Assumptions:** 50,000 summaries a month, 2,000 tokens of context plus about 700 for instructions and tool definitions, 300 tokens out. Small tier: $0.33 in and $0.71 out per million tokens for gpt-oss-120b on Groq. Other price lists still show $0.15 and $0.60, which would nearly halve these figures, so I used the higher price and would confirm it before budgeting. My Task 1 design adds a second-reader call and sometimes a repair, which would at least double the tokens and the time. Large tier: $3 and $15, assumed.
+**Assumptions:** 50,000 summaries a month, 2,000 tokens of context plus about 700 for instructions and tool definitions, 300 tokens out. Small tier: $0.33 in and $0.71 out per million tokens for gpt-oss-120b on Groq. Other price lists still show $0.15 and $0.60, which would nearly halve these figures, so I used the higher price and would confirm it before budgeting. Large tier: $3 and $15, assumed.
 
 | | Input | Output | Small tier | Large tier |
 |---|---|---|---|---|
 | One model pass, code runs the tool | 135M | 15M | **about $55/month** | about $630/month |
 | Two passes, tool result goes back to the model | 278M | 17.5M | about $104/month | about $1,095/month |
+| One pass plus a second reader, as in Task 1 (about double) | 270M | 30M | about $110/month | about $1,260/month |
 
-**Latency:** about 2 to 3 seconds per document, based on the 2.7 seconds I measured with qwen3.8-27b and no second check. With a reasoning model and the second check I measured 20 seconds. 50,000 a month is about 1,700 a day, and 1,700 x 3 seconds is about 1.5 hours for one worker. Token-per-minute limits will matter before compute does.
+**Latency:** about 2 to 3 seconds per document, based on the 2.7 seconds I measured with qwen3.8-27b and no second check. With a reasoning model and the second check it was about 23 seconds. 50,000 a month is about 1,700 a day, and 1,700 x 3 seconds is about 1.5 hours for one worker. Token-per-minute limits will matter before compute does.
 
 **The one change I would make:** use the batch API, listed at 50% off. Nobody is waiting for a summary on screen, and the model and prompt stay the same, so accuracy should too. It needs the one-pass design, with code running the tool. At the small tier, a coder's time will cost far more than the tokens, so I would not trade accuracy for a cheaper model.
 
@@ -42,7 +43,7 @@ My Task 1 flow: limit to one patient, retrieve, let the model call tools, check 
 | What goes wrong | Why I expect it | In place now | What I would add |
 |---|---|---|---|
 | A real quote is used for a conclusion it does not prove | Code rules alone caught only 17 of 48 such claims in my tests | A second, different model reads each claim against its quote; a coder reviews every patient answer | Measure the second reader on coder-labelled charts |
-| The search misses evidence, and "not found" is read as "not in the chart" | It happened: a question with the word "list" matched only the problem list, and the answer wrongly denied diabetes | Code questions now get every visit's assessment, and the second reader sees the question and the other retrieved notes | Embeddings, and recall measured on labelled charts for each release |
+| The search misses evidence, and "not found" is read as "not in the chart" | It happened: a question with the word "list" matched only the problem list, and the answer wrongly denied diabetes | Code questions now get every visit's assessment, and the second reader sees the question and the patient's whole chart, up to 900 words | Embeddings, and recall measured on labelled charts for each release |
 | The model or a tool is slow or rate limited | It happened throughout my free-tier testing | Timeouts, retries with backoff, a request deadline, low confidence when a tool fails | A queue with a concurrency limit |
 
 ## 5. Evaluating suggested HCC codes
