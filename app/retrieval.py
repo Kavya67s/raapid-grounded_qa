@@ -99,8 +99,11 @@ class VectorStore:
     def search(self, query: str, patient_id: str | None) -> list[Hit]:
         """Return relevant chunks. Clinical notes are searched only for the named patient."""
         tokens = tokenize(ISO_DATE.sub(" ", PATIENT_RE.sub(" ", query)))
+        if re.search(r"\b(?:kidney|renal) function\b", query, re.I):
+            tokens.append("egfr")   # the lab result that measures it
         is_policy = lambda c: c.doc_type == "policy"
         notes: list[Hit] = []
+        skipped = False
         policies = self._rank(tokens, is_policy, config.MIN_SCORE)[: config.TOP_K_POLICY]
         if patient_id:
             is_note = lambda c: c.doc_type == "clinical_note" and c.patient_id == patient_id
@@ -113,6 +116,7 @@ class VectorStore:
                 chart = sorted((c for c in self.chunks if is_note(c)),
                                key=lambda c: not c.section.lower().startswith("assessment"))
                 notes = [Hit(c, config.MIN_SCORE) for c in chart][: config.TOP_K_CHART]
+                skipped = len(chart) > len(notes)
             if notes:
                 # A matched note brings its own assessment, which says whether the condition was
                 # actually evaluated. A question about codes or support gets the assessment of every
@@ -125,6 +129,7 @@ class VectorStore:
                              (c.doc_id in docs or (about_chart and is_note(c))) and c.section.lower().startswith("assessment")))]
                 notes += extra
         kept, words = Hits(), 0
+        kept.left_out = skipped
         for hit in sorted(notes + policies, key=lambda h: -h.score):
             words += len(hit.chunk.text.split())
             if words > config.CONTEXT_MAX_WORDS:

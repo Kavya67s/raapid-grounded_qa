@@ -11,4 +11,6 @@ Mark a claim supported only if all of this is true:
 
 Rewording is fine. Simple conclusions that follow directly are fine, such as 38 being lower than 40. A claim that only gives the meaning of a code needs only the lookup.
 
+An item with "kind": "missing" is different. It should only name information that the documents do not contain. Mark it supported unless it states a fact, a diagnosis or advice, or unless "other_assessments" clearly contains what it calls missing.
+
 First write a short reason, then the verdict. Give exactly one verdict per claim number.

@@ -1,7 +1,7 @@
 {
   "reader": "rules",
   "wrong_claims_caught": "3/12",
-  "correct_claims_kept": "9/10",
+  "correct_claims_kept": "10/10",
   "rows": [
     {
       "claim": "PT-1001 sprained the right ankle.",
@@ -29,7 +29,7 @@
       "chunk": "note-1001-a#2",
       "quote": "eGFR 38 mL/min, previously 40 mL/min in May 2026.",
       "supported": true,
-      "rejected_because": "[number_not_in_evidence] Claim 1: the number 2 is not in the quotes or tool results."
+      "rejected_because": ""
     },
     {
       "claim": "A coder may skip the review of an AI-suggested code.",

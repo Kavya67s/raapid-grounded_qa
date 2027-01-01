@@ -3,31 +3,42 @@
 python -m evals.run_second_check               live, needs LLM_API_KEY, three model calls
 python -m evals.run_second_check --set fresh   live, claims written after the prompt was finished
 python -m evals.run_second_check --set meaning live, mostly yes/no reversals that word rules used to guess at
+python -m evals.run_second_check --set codes   live, claims about ICD-10 codes and HCCs
 python -m evals.run_second_check --rules-only  offline: what the word rules catch without a second reader
 """
 import argparse
 import json
 
-from app import config, second_check
+from app import config, second_check, tools
 from app.chunking import load_corpus
 from app.llm import ChatClient
-from app.schema import Citation, Claim, ModelAnswer
+from app.schema import Citation, Claim, ModelAnswer, ToolCall
 from app.validation import check_grounding, normalize
+
+
+def prepare(case: dict) -> tuple[Claim, list[ToolCall]]:
+    """A claim as the model would send it. The codes set also has a real lookup and MEAT labels."""
+    calls = []
+    if "lookup" in case:
+        arguments = json.dumps({"query": case["lookup"]})
+        calls = [ToolCall(ref="T1", name="icd10_lookup", arguments=arguments, ok=True, output=tools.execute("icd10_lookup", arguments))]
+    return Claim(text=case["claim"], citations=[Citation(chunk_id=case["chunk"], quote=case["quote"])],
+                 tool_refs=["T1"] if calls else [], meat=case.get("meat", ["treated"])), calls
 
 
 def by_rules(case: dict, chunk, chunks: dict) -> str:
     own = {k: c for k, c in chunks.items() if c.patient_id in (chunk.patient_id, None)}
-    claim = Claim(text=case["claim"], citations=[Citation(chunk_id=case["chunk"], quote=case["quote"])], tool_refs=[], meat=["treated"])
+    claim, calls = prepare(case)
     reply = ModelAnswer(status="answered", claims=[claim], confidence="high", missing_information=[])
-    return "; ".join(check_grounding(reply, own, [], chunk.patient_id, case["claim"]))
+    return "; ".join(check_grounding(reply, own, calls, chunk.patient_id, case["claim"]))
 
 
 def by_model(client, batch: list[dict], chunks: dict) -> list[str]:
-    """The same call the service makes, with the other assessments of the same patients."""
+    """Like the service's call, but with claims about several patients in one batch to save quota."""
     items = []
     for case in batch:
-        claim = Claim(text=case["claim"], citations=[Citation(chunk_id=case["chunk"], quote=case["quote"])], tool_refs=[])
-        items.append({"claim": case["claim"], "meat": [], "evidence": second_check.evidence_for(claim, chunks, [])})
+        claim, calls = prepare(case)
+        items.append({"claim": claim.text, "meat": case.get("meat", []), "evidence": second_check.evidence_for(claim, chunks, calls)})
     patients = {chunks[c["chunk"]].patient_id for c in batch} - {None}
     background = [{"document": c.title, "patient": c.patient_id, "text": c.text} for c in chunks.values()
                   if c.patient_id in patients and c.section.lower().startswith("assessment")]
@@ -37,7 +48,7 @@ def by_model(client, batch: list[dict], chunks: dict) -> list[str]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--set", choices=["cases", "fresh", "meaning"], default="cases")
+    p.add_argument("--set", choices=["cases", "fresh", "meaning", "codes"], default="cases")
     p.add_argument("--rules-only", action="store_true")
     p.add_argument("--batch", type=int, default=8, help="claims per call; use 3 for models with a small token limit")
     a = p.parse_args()

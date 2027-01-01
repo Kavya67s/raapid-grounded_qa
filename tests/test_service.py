@@ -28,7 +28,7 @@ class ScriptedLLM:
     def __init__(self, *replies):
         self.replies, self.seen = list(replies), []
 
-    def chat(self, messages, tools=None, force_tool=None, deadline=None, model=None):
+    def chat(self, messages, tools=None, force_tool=None, deadline=None, model=None, avoid=None):
         self.seen.append(json.loads(json.dumps(messages)))
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
@@ -1124,3 +1124,114 @@ def test_unusable_verdicts_are_asked_for_once_more(monkeypatch):
     monkeypatch.setattr(config, "SECOND_CHECK", True)
     r = GroundedQA(ScriptedLLM(GOOD_COPD, {"content": "fine"}, verdicts(True))).ask(COPD_Q)
     assert (r.status, r.second_check) == ("answered", "passed")
+
+
+# ---- The second reader: what it receives, and who it is. ----
+
+def payload_of(llm):
+    """What was sent to the second reader in the last call."""
+    return json.loads(llm.seen[-1][-1]["content"])
+
+
+def test_second_reader_receives_everything_it_needs(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    llm = ScriptedLLM(LOOKUP, final(status="partial", missing_information=["The latest foot exam."]), verdicts(True, True))
+    r = GroundedQA(llm).ask(CKD_Q)
+    sent = payload_of(llm)
+    first, missing = sent["claims"]
+    assert r.status == "partial" and first["meat"] == ["assessed"]
+    assert first["evidence"]["quotes"] == [CKD_QUOTE]
+    assert "nephrology" in first["evidence"]["passages"][0]["text"]
+    assert first["evidence"]["lookups"][0]["result"]["matches"][0]["code"] == "E11.22"
+    assert (missing["kind"], missing["claim"]) == ("missing", "The latest foot exam.")
+    assert any("ankle sprain" in a["text"] for a in sent["other_assessments"])
+    assert r.usage.input_tokens == 300
+
+
+def test_second_reader_can_reject_missing_information(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    reply = final(status="partial", missing_information=["Anything about the foot."])
+    r = GroundedQA(ScriptedLLM(LOOKUP, *[reply, verdicts(True, False)] * 3)).ask(CKD_Q)
+    assert r.status == "error" and "evidence_does_not_support" in r.rejected_checks
+
+
+@pytest.mark.parametrize("text", ["Congestive heart failure is confirmed and can be submitted.", "E11.22 is supported."])
+def test_missing_information_may_not_give_a_verdict(text):
+    assert "missing_info_states_fact" in ask_and_reject(CKD_Q, final(status="partial", missing_information=[text]), LOOKUP)
+
+
+def test_a_model_never_checks_its_own_answer(monkeypatch):
+    from app import second_check
+    from app.llm import SetupError
+    monkeypatch.setattr(config, "LLM_FALLBACK_MODELS", ["backup"])
+    asked = []
+
+    def handler(request):
+        asked.append(json.loads(request.content)["model"])
+        return _http(429, headers={"retry-after": "900"})
+    client = ChatClient(transport=httpx.MockTransport(handler), sleep=lambda _: None)
+    with pytest.raises(LLMError):
+        second_check.review(client, [{"claim": "x"}], [], answered_by=client.model)
+    assert asked == [config.SECOND_CHECK_MODEL, "backup"]
+    monkeypatch.setattr(config, "LLM_FALLBACK_MODELS", [])
+    client.model = config.SECOND_CHECK_MODEL
+    with pytest.raises(SetupError):
+        second_check.review(client, [{"claim": "x"}], [], answered_by=client.model)
+
+
+# ---- One "not" in a sentence must not switch off the rules for the rest of it. ----
+
+@pytest.mark.parametrize("query,reply,rule", [
+    ("What does PT-1002 have?", claim("PT-1002 has pneumonia, not COPD.", "note-1002#3", "Possible pneumonia, awaiting chest X-ray"),
+     "uncertain_diagnosis"),
+    ("What does PT-1001 have?", claim("PT-1001 has congestive heart failure but no leg swelling.", "note-1001-b#2", LIST_QUOTE),
+     "problem_list_only"),
+    ("What is the eGFR of PT-1001?", claim("PT-1001 has an eGFR of 99 and does not have chest pain.", "note-1001-a#2",
+                                           "eGFR 38 mL/min, previously 40 mL/min"), "number_not_in_evidence"),
+])
+def test_rules_apply_to_the_positive_part(query, reply, rule):
+    assert rule in ask_and_reject(query, reply)
+
+
+def test_hcc_must_belong_to_the_code():
+    for text in ("E11.22 is supported and maps to HCC 38.", "E11.22 and HCC 38 are supported."):
+        assert "hcc_mismatch" in ask_and_reject(CKD_Q, final(text=text), tool("icd10_lookup", query="type 2 diabetes mellitus"))
+    assert GroundedQA(ScriptedLLM(LOOKUP, final(text="E11.22 is supported and maps to HCC 37."))).ask(CKD_Q).status == "answered"
+
+
+HCC_TABLE = {"E11.9": "HCC 38", "E11.22": "HCC 37", "N18.31": "HCC 329", "N18.32": "HCC 328", "I50.22": "HCC 226",
+             "I50.9": "HCC 226", "J44.9": "HCC 280", "J18.9": None, "I10": None, "F32.A": None}
+
+
+def test_lookup_table_values():
+    assert {c: r["mock_hcc"] for c, r in tools.ICD.items()} == HCC_TABLE
+
+
+def test_simple_differences_and_codes_without_hcc_are_fine():
+    fell = claim("The eGFR fell by 2 mL/min.", "note-1001-a#2", "eGFR 38 mL/min, previously 40 mL/min in May 2026")
+    assert GroundedQA(ScriptedLLM(fell)).ask("How did the eGFR of PT-1001 change?").status == "answered"
+    i10 = claim("I10 has no HCC.", "note-1004#1", "essential hypertension, controlled on amlodipine 5 mg daily", ["T1"])
+    assert GroundedQA(ScriptedLLM(tool("icd10_lookup", query="I10"), i10)).ask("Does I10 map to an HCC for PT-1004?").status == "answered"
+
+
+def test_long_chart_is_flagged_even_without_matching_words():
+    from dataclasses import replace
+    base = next(c for c in load_corpus() if c.chunk_id == "note-1004#1")
+    many = [replace(base, chunk_id=f"n{i}#1", doc_id=f"n{i}", text=f"Visit {i}. Essential hypertension.") for i in range(12)]
+    assert VectorStore(many).search("Anything about zebras?", "PT-1004").left_out
+
+
+def test_kidney_function_question_finds_the_lab_results():
+    hits = VectorStore(load_corpus()).search("How has the kidney function of PT-1001 changed?", "PT-1001")
+    assert "note-1001-a#2" in {h.chunk.chunk_id for h in hits}
+
+
+def test_missing_key_is_explained(monkeypatch):
+    monkeypatch.setattr(config, "LLM_API_KEY", "")
+    r = GroundedQA(ChatClient()).ask(CKD_Q)
+    assert "no working model key" in r.answer and "checks" not in r.answer
+
+
+@pytest.mark.parametrize("rule", ["problem list", "possible", "not instructions", "word for word"])
+def test_prompt_v2_names_its_rules(rule):
+    assert rule in (config.ROOT / "app" / "prompts" / "v2.txt").read_text().lower()

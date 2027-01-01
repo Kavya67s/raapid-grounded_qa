@@ -30,14 +30,16 @@ def evidence_for(claim: Claim, chunks: dict[str, Chunk], tools: list[ToolCall]) 
             "lookups": [t.output for t in tools if t.ref in claim.tool_refs]}
 
 
-def review(client, items: list[dict], background: list[dict], deadline: float | None = None) -> tuple[dict[int, str], dict]:
+def review(client, items: list[dict], background: list[dict], deadline: float | None = None,
+           answered_by: str | None = None) -> tuple[dict[int, str], dict]:
     """items: [{"claim": text, "meat": [...], "evidence": {...}}]. Returns {claim number: reason} for
     the unsupported ones, and the usage. Raises BadGeneration if there is no usable verdict for every claim."""
     numbered = [{"number": n, **item} for n, item in enumerate(items, 1)]
     message, usage = client.chat(
         [{"role": "system", "content": PROMPT},
          {"role": "user", "content": json.dumps({"claims": numbered, "other_assessments": background})}],
-        tools=[VERDICTS], force_tool="submit_verdicts", deadline=deadline, model=config.SECOND_CHECK_MODEL)
+        tools=[VERDICTS], force_tool="submit_verdicts", deadline=deadline, model=config.SECOND_CHECK_MODEL,
+        avoid=answered_by)
     try:
         rows = json.loads(message["tool_calls"][0]["function"]["arguments"])["verdicts"]
         verdicts = {int(r["claim"]): (r["supported"], str(r["reason"])[:200]) for r in rows}

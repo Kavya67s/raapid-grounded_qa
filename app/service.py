@@ -12,7 +12,7 @@ from .chunking import Chunk, load_corpus, split_sentences
 from .llm import BadGeneration, ChatClient, LLMError, SetupError
 from .phi import redact
 from .retrieval import Hit, VectorStore
-from .schema import Claim, ServiceResponse, Source, ToolCall, Usage, answer_schema
+from .schema import Claim, ModelAnswer, ServiceResponse, Source, ToolCall, Usage, answer_schema
 from .text import clean, patient_ids
 from .validation import check_grounding, find_codes, parse, rule_names
 from .wording import NEGATION, SUPPORT
@@ -99,6 +99,8 @@ class GroundedQA:
             if not claims:
                 answer = ("The language model did not respond, so there is no answer to show. Please try again later."
                           if "model_unavailable" in reasons else
+                          "The service has no working model key, so it cannot answer."
+                          if "service_not_configured" in reasons else
                           "I had a draft answer but could not double-check it, so I am not showing it. Please try again later."
                           if "second_check_unavailable" in reasons else
                           "I could not produce an answer that passed the checks." if status == "error"
@@ -219,22 +221,27 @@ class GroundedQA:
                 warnings.append(f"visit_{day}_outside_coverage")
         return warnings
 
-    def _second_check(self, claims: list[Claim], chunks: dict[str, Chunk], calls: list[ToolCall], usage: Usage,
-                      checked: list[str], deadline: float) -> list[str]:
-        """Let a second model read each claim against its evidence. Coverage is worded by code, so skip it."""
+    def _second_check(self, answer: ModelAnswer, chunks: dict[str, Chunk], calls: list[ToolCall], usage: Usage,
+                      checked: list[str], deadline: float, answered_by: str) -> list[str]:
+        """Let another model read each claim against its evidence. Coverage is worded by code, so skip it."""
         by_ref = {c.ref: c.name for c in calls}
-        todo = [(n, c) for n, c in enumerate(claims, 1)
-                if not any(by_ref.get(r) == "check_eligibility" for r in c.tool_refs)]
-        if not todo:
+        names, items = [], []
+        for n, c in enumerate(answer.claims, 1):
+            if not any(by_ref.get(r) == "check_eligibility" for r in c.tool_refs):
+                names.append(f"Claim {n}")
+                items.append({"claim": c.text, "meat": c.meat, "evidence": second_check.evidence_for(c, chunks, calls)})
+        for text in answer.missing_information:   # shown to the user too, so it gets read too
+            names.append("missing_information")
+            items.append({"kind": "missing", "claim": text})
+        if not items:
             checked.append("not_run")
             return []
-        items = [{"claim": c.text, "meat": c.meat, "evidence": second_check.evidence_for(c, chunks, calls)} for _, c in todo]
         background = [{"document": c.title, "text": c.text} for c in chunks.values()
                       if c.doc_type == "clinical_note" and c.section.lower().startswith("assessment")]
         for last_try in (False, True):
             usage.llm_calls += 1
             try:
-                wrong, used = second_check.review(self.client, items, background, deadline)
+                wrong, used = second_check.review(self.client, items, background, deadline, answered_by)
                 break
             except LLMError as exc:
                 log.warning("second check failed: %s", _safe(exc))
@@ -243,8 +250,8 @@ class GroundedQA:
                     raise
         self._count(usage, used)
         checked.append("rejected" if wrong else "passed")
-        return [f"[evidence_does_not_support] Claim {todo[i - 1][0]}: a second reader says: {reason}"
-                for i, reason in sorted(wrong.items()) if i <= len(todo)]
+        return [f"[evidence_does_not_support] {names[i - 1]}: a second reader says: {reason}"
+                for i, reason in sorted(wrong.items()) if i <= len(names)]
 
     @staticmethod
     def _count(usage: Usage, used: dict) -> None:
@@ -296,8 +303,8 @@ class GroundedQA:
             answer, problems = (None, [rejected]) if rejected else parse(raw)
             if answer:
                 problems = check_grounding(answer, chunks, calls, patient, query)
-            if answer and answer.claims and not problems and config.SECOND_CHECK:
-                problems = self._second_check(answer.claims, chunks, calls, usage, checked, deadline)
+            if answer and not problems and config.SECOND_CHECK:
+                problems = self._second_check(answer, chunks, calls, usage, checked, deadline, model_used[-1])
             rejected_rules += rule_names(problems)
             if not problems or usage.repairs >= config.MAX_REPAIRS:
                 return answer, problems

@@ -26,9 +26,9 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 ## Grounding and guardrails
 
-**First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code needs a quoted sentence about its own disease. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
+**First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
 
-**Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets each claim with its evidence and says whether it holds. It can see that "losartan was discontinued" is wrong when the note says "continue". If it cannot run, the answer is withheld.
+**Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets each claim with its evidence and says whether it holds. A model never checks its own answer. It can see that "losartan was discontinued" is wrong when the note says "continue". If it cannot run, the answer is withheld.
 
 **What I removed.** I first tried to catch wrong meaning with more word rules. Each new rule also rejected some correct answers, and reworded mistakes still got through. When I measured the second reader against them, it was clearly better, so I deleted the rules that only guessed.
 
@@ -47,26 +47,28 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | Ten main questions, prompt v2 | qwen3.8-27b | 10/10 |
 | Ten main questions, prompt v1 | qwen3.8-27b | 10/10 |
 | Five questions written after tuning | gpt-oss-120b | 4/5 |
-| Offline tests | none needed | 233 pass |
+| Offline tests | none needed | 251 pass |
 
-The live runs are from an older version, before the second reader and the fixes below. I also tested both checks on 12 wrong and 10 correct claims, each with a real quote, and then on a new set of the same size written after the second reader's prompt was finished:
+The live runs are from an older version, before the second reader and the fixes below. I also tested both checks on four sets of claims, each with a real quote. Every set has 12 wrong and 10 correct claims:
 
-| Check | First set: wrong caught, correct kept | New set: wrong caught, correct kept |
+| Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
 |---|---|---|
-| Code rules alone | 3/12, 9/10 | 3/12, 9/10 |
-| Second reader | 12/12, 9/10 (qwen3.8-27b) | 12/12, 10/10 (gpt-oss-20b) |
+| First set | 3/12, 10/10 | 12/12, 9/10 (qwen3.8-27b) |
+| New set, written after the reader's prompt | 3/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
+| Yes/no mix-ups | 0/12, 10/10 | not run yet |
+| ICD-10 codes and HCCs | 8/12, 9/10 | not run yet |
 
 **These numbers looked better than the system was.** When I attacked it on purpose, the word "without" in a claim switched off most checks, and "List every HCC supported for PT-1001" gave a confident wrong answer. Both are fixed and tested, and they are why the second reader exists. My ten questions were too easy to find these problems, so I would not judge this system by 10/10.
 
 ## Cost and scale
 
-The eight main questions that reached the model averaged 4,591 input and 462 output tokens on qwen3.8-27b. The model took 2.7 seconds, but free-plan limits added about 28 seconds of waiting. Priced as gpt-oss-120b ($0.33 and $0.71 per million tokens; trackers disagree, and some list less), that is about $0.0018 a question, or roughly $55 a month at 1,000 questions a day. The second check's extra call is not included. The first limit at scale is tokens per minute, so I would put a queue in front before adding servers.
+The eight main questions that reached the model averaged 4,591 input and 462 output tokens on qwen3.8-27b. The model took 2.7 seconds, but free-plan limits added about 28 seconds of waiting. Price lists for gpt-oss-120b disagree: at $0.15 and $0.60 per million tokens, 1,000 questions a day cost about $29 a month, and at $0.33 and $0.71 about $55. The second check's extra call is not included. The first limit at scale is tokens per minute, so I would put a queue in front before adding servers.
 
 ## Known limitations
 
-- The second reader is a model, so it can be wrong, and 44 test claims are too few to trust it alone.
+- The second reader is a model, so it can be wrong, and a few dozen test claims are too few to trust it alone.
 - A wrong but related code may pass, such as E11.9 where E11.22 fits better. The coder has to catch this.
-- A list can be incomplete. In one live run, "every HCC" left out the kidney stage code.
+- A list can be incomplete. In one live test that I did not save, "every HCC" left out the kidney stage code.
 - The injection filter catches obvious wording only. A polite one can still reach the model.
 - The corpus is tiny, the ICD-10 table has ten codes, and its HCC numbers (V28) need checking against CMS. MEAT is an industry convention, not a CMS rule.
 - There is no login, and each request covers one patient with no conversation history.

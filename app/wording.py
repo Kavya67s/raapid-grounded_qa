@@ -60,8 +60,16 @@ def says_yes(text: str) -> bool:
     return False
 
 
+_CLAUSE = re.compile(r"[;,]|\b(?:but|and|while|although|though)\b", re.I)
+
+
+def positive_part(text: str) -> str:
+    """The clauses without a "not", so that one "not" cannot switch off the rules for the whole sentence."""
+    return " ".join(c for c in _CLAUSE.split(text) if re.search(r"\w", c) and not NEGATIVE_CLAIM.search(_SIDE_NOTE.sub(" ", c))).strip()
+
+
 def is_denial(text: str, asserts: bool) -> bool:
     """Is the claim itself a "no"? A stray "no" or "without" elsewhere in it does not count."""
     if asserts:
         return not says_yes(text) and bool(_NO.search(_SIDE_NOTE.sub(" ", text)))
-    return bool(NEGATIVE_CLAIM.search(_SIDE_NOTE.sub(" ", text)))
+    return not positive_part(text)

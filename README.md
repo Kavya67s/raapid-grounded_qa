@@ -89,6 +89,7 @@ python -m evals.run_eval --prompt v1       # live, with the first prompt
 python -m evals.run_second_check           # live, 22 tricky claims for the second check
 python -m evals.run_second_check --set fresh     # live, 22 more claims written later
 python -m evals.run_second_check --set meaning   # live, 22 claims that are mostly yes/no mix-ups
+python -m evals.run_second_check --set codes     # live, 22 claims about ICD-10 codes and HCCs
 ```
 
 On a free plan the live runs are slow because of rate limits. Full answers are saved in `evals/results/`.

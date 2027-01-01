@@ -20,7 +20,7 @@ from .schema import Claim, ModelAnswer, ToolCall
 from .text import PATIENT_RE, clean, patient_ids
 from .tools import ICD
 from .wording import (COVERAGE, MEAT_CUES, NEGATION, NOT_CURRENT, PAST_TENSE, SUPPORT, UNCERTAIN,
-                      WEAK_SECTION, is_denial)
+                      WEAK_SECTION, is_denial, positive_part, says_yes)
 
 DOTTED_CODE = re.compile(r"\b[A-TV-Z]\d[0-9A-Z]\.[0-9A-Z]{1,4}\b", re.I)
 SHORT_CODE = re.compile(r"\b(?!V2[48]\b)[A-TV-Z]\d\d\b(?!\.\w)")  # I10, N18; not the V24/V28 model names
@@ -165,11 +165,13 @@ def gather(claim: Claim, chunks: dict[str, Chunk], good_tools: dict[str, ToolCal
         problems.append("[coverage_not_checked] call check_eligibility before saying anything about coverage.")
 
     codes = find_codes(claim.text)
-    asserts = bool(codes or SUPPORT.search(claim.text)) and not is_definition(claim.text, codes)
+    no_hcc = re.search(r"\b(?:no|not|without)\b[^,;.]{0,20}\bHCC\b(?! ?\d)", claim.text, re.I)   # "I10 has no HCC" is a table fact
+    asserts = bool(codes or SUPPORT.search(claim.text)) and not no_hcc and not is_definition(claim.text, codes)
     f = Facts(claim, patient, chunks, looked_up, " ".join(json.dumps(t.output) for t in refs), cited, codes,
               asserts, is_denial(claim.text, asserts))
     # What is the claim about? A code stands for its description.
-    meaning = " ".join([claim.text] + [ICD[c]["description"] for c in codes if c in ICD])
+    said = claim.text if asserts else positive_part(claim.text) or claim.text
+    meaning = " ".join([said] + [ICD[c]["description"] for c in codes if c in ICD])
     f.subject = {t for t in tokenize(PATIENT_RE.sub(" ", meaning)) if not t[0].isdigit()} - TASK_TERMS - CHART_TERMS
     if not f.subject:  # "HCC 280 applies": the subject is whatever the lookup described
         f.subject = set(tokenize(f.tool_text))
@@ -194,7 +196,13 @@ def check_form(f: Facts) -> list[str]:
         if "." in code or code in ICD or code not in find_codes(f.quotes + f.tool_text):
             problems.append(f"[code_not_looked_up] icd10_lookup has not confirmed {code}.")
     titles = " ".join(c.title for c, _ in f.cited)
-    for number in [] if f.denial else sorted(find_numbers(f.text) - find_numbers(f"{f.quotes} {titles} {f.tool_text}")):
+    evidence = find_numbers(f"{f.quotes} {titles} {f.tool_text}")
+    if re.search(r"\bby\b|\bpoints?\b", f.text):   # "fell by 2" may be worked out from two quoted numbers
+        known = [float(n) for n in evidence if re.fullmatch(r"\d+(?:\.\d+)?", n)]
+        evidence = evidence | {f"{abs(a - b):g}" for a in known for b in known}
+    # "Type 1 diabetes is not documented" names a number that is rightly absent, so read only the positive part.
+    stated = positive_part(f.text) or ("" if f.denial else f.text)
+    for number in sorted(find_numbers(stated) - evidence):
         problems.append(f"[number_not_in_evidence] the number {number} is not in the quotes or tool results.")
     if f.patient and f.asserts and not f.notes and not restates_policy(f):
         problems.append("[note_required] keep the code, but add to this same claim a citation quoting the "
@@ -211,7 +219,7 @@ def restates_policy(f: Facts) -> bool:
 
 def check_positive(f: Facts) -> list[str]:
     """A "yes" needs evidence that is certain, current and about the same disease."""
-    problems = codes_without_evidence(f)
+    problems = wrong_hcc(f) + codes_without_evidence(f)
     about = f.closest_notes
     if not about:
         return problems
@@ -236,6 +244,13 @@ def check_positive(f: Facts) -> list[str]:
         if stage and stage.group() not in normalize(f.quotes):
             problems.append(f"[stage_mismatch] {code} means {stage.group()}, which the quotes do not say.")
     return problems
+
+
+def wrong_hcc(f: Facts) -> list[str]:
+    """If a claim names codes and HCCs together, each HCC must belong to one of those codes."""
+    named = {n for group in re.findall(r"\bHCCs?\s*((?:\d{2,3}(?:\s*(?:,|and|/)\s*(?:HCC\s*)?)?)+)", f.text) for n in re.findall(r"\d+", group)}
+    allowed = {str(ICD[c]["mock_hcc"]).removeprefix("HCC ") for c in f.codes if c in ICD}
+    return [f"[hcc_mismatch] HCC {n} does not belong to a code in this claim." for n in sorted(named - allowed)] if allowed else []
 
 
 def codes_without_evidence(f: Facts) -> list[str]:
@@ -288,7 +303,7 @@ def dates_in(text: str) -> set[str]:
 
 def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
     """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
-    if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I):
+    if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I) or says_yes(item):
         return not re.match(r"\W*(?:whether|if)\b", item, re.I) and not NEGATION.search(item)
     topic = set(tokenize(PATIENT_RE.sub(" ", item))) - TASK_TERMS - CHART_TERMS - {"no", "not"}
     return bool(NEGATION.search(item) and topic) and any(

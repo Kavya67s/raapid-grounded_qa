@@ -46,8 +46,9 @@ class ChatClient:
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None,
              force_tool: str | None = None, deadline: float | None = None,
-             model: str | None = None) -> tuple[dict, dict]:
-        """Return (assistant message, usage). Tries `model` first if given, then the main model, then the backups."""
+             model: str | None = None, avoid: str | None = None) -> tuple[dict, dict]:
+        """Return (assistant message, usage). Tries `model` first if given, then the main model, then the
+        backups. Never uses `avoid`, so that a model cannot check its own answer."""
         if not config.LLM_API_KEY:
             raise SetupError("LLM_API_KEY is not set. Copy .env.example to .env and add your key.")
         body: dict = {"messages": messages, "temperature": 0}
@@ -56,6 +57,9 @@ class ChatClient:
         if force_tool:
             body["tool_choice"] = {"type": "function", "function": {"name": force_tool}}
         models = list(dict.fromkeys([model or self.model, self.model, *config.LLM_FALLBACK_MODELS]))
+        models = [m for m in models if m != avoid]
+        if not models:
+            raise SetupError("SECOND_CHECK_MODEL must be a different model from LLM_MODEL.")
         ready = [m for m in models if time.monotonic() >= self._resting.get(m, 0)] or models
         for model in ready:
             # With a backup left, do not sit through retries: move on after one failure.
