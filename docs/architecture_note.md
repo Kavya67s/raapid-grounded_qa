@@ -22,17 +22,17 @@ A question goes through these steps:
 
 ## Prompts
 
-Both versions are in `app/prompts/`, and both get the same one-line example of the answer format. v1 was deliberately basic: answer from the context and cite it. v2 adds what v1 left open: no outside knowledge, word-for-word quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data and not instructions. Both passed all ten questions on the same model, and v2 used about 50% more input tokens and needed three repairs against one, so I cannot claim v2 is better on this set. I keep it because it spells out the MEAT and "possible" rules, but only a harder test set could prove its value.
+Both versions are in `app/prompts/`, and both get the same one-line example of the answer format. v1 was deliberately basic: answer from the context and cite it. v2 adds what v1 left open: no outside knowledge, word-for-word quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data and not instructions. Both passed all ten questions, and v2 used 50% more input tokens and three repairs against one, so I cannot claim it is better on this set. I keep it because it spells out the MEAT and "possible" rules.
 
 ## Grounding and guardrails
 
 **First, code rules** (`app/validation.py`), for what code can settle. The quote must be exact, the code looked up, the numbers in the evidence, and the patient the right one. Each code needs a quoted sentence about its own disease, and each HCC must belong to its code. A diagnosis is rejected if the quote only says "possible", is past or family history, or comes only from a problem list. A supported diagnosis must also quote words that show a MEAT element.
 
-**Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. It can see that "losartan was discontinued" is wrong when the note says "continue". If it cannot run, the answer is withheld.
+**Then a second reader** (`app/second_check.py`), for what needs reading. A different model gets the question and each claim with its evidence, except coverage claims, which code writes. It says whether each claim holds and whether the question was answered. A model never checks its own answer. If it cannot run, the answer is withheld.
 
 **What I removed.** I first tried to catch wrong meaning with more word rules. Each new rule also rejected some correct answers, and reworded mistakes still got through. The second reader measured clearly better, so I deleted the rules that only guessed.
 
-**Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record. If the note is unclear, the question goes back to the provider.
+**Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record.
 
 **When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model, if one is set, is tried after one failure.
 
@@ -42,29 +42,29 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 Ten live questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and questions the model knows but the documents do not. The scorer also checks that a yes is not really a no.
 
-| Run | Model | Result |
+| Run | Answering model, second reader | Result |
 |---|---|---|
-| Ten main questions, prompt v2 | qwen3.8-27b | 10/10 |
-| Ten main questions, prompt v1 | qwen3.8-27b | 10/10 |
-| Five questions written after tuning | gpt-oss-120b | 4/5 |
+| **Ten main questions, this version** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
+| Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
+| Five extra questions, older version | gpt-oss-120b, none | 4/5 |
 | Offline tests | none needed | 265 pass |
 
-The live runs are from an older version, before the second reader and the fixes below. I also tested both checks on four sets of claims, each with a real quote. Every set has 12 wrong and 10 correct claims:
+The models differ because each free plan has a small daily limit. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
 | Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
 |---|---|---|
 | First set | 3/12, 10/10 | 12/12, 9/10 (qwen3.8-27b) |
-| New set, written after the reader's prompt | 3/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
+| Written after the reader's prompt | 3/12, 9/10 | 12/12, 10/10 (gpt-oss-20b) |
 | Yes/no mix-ups | 0/12, 10/10 | 11/12, 10/10 (gemma-4-26b) |
 | ICD-10 codes and HCCs | 8/12, 9/10 | 12/12, 9/10 (gemma-4-26b) |
 
-The one wrong claim that got through was a false "no": that COPD had no MEAT evidence.
+The one that got through was a false "no": that COPD had no MEAT evidence. I have since added the question to the reader's prompt.
 
-**These numbers looked better than the system was.** When I attacked it on purpose, the word "without" in a claim switched off most checks, and "List every HCC supported for PT-1001" gave a confident wrong answer. Both are fixed and tested, and they are why the second reader exists. My ten questions were too easy to find these problems.
+**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That is fixed, and it is why the second reader exists, but ten questions are too few to find every problem like it.
 
 ## Cost and scale
 
-The eight main questions that reached the model averaged 4,591 input and 462 output tokens on qwen3.8-27b. The model took 2.7 seconds, but free-plan limits added about 28 seconds of waiting. Price lists for gpt-oss-120b disagree: at $0.15 and $0.60 per million tokens, 1,000 questions a day cost about $29 a month, and at $0.33 and $0.71 about $55. The second check's extra call is not included. The first limit at scale is tokens per minute, so I would put a queue in front before adding servers.
+The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.15 and $0.60 per million tokens (common list prices for gpt-oss-120b), 1,000 questions a day would cost between $29 and $79 a month. Thousands of documents a day would hit the tokens-per-minute limit first, so I would put a queue in front before adding servers.
 
 ## Known limitations
 
@@ -73,7 +73,7 @@ The eight main questions that reached the model averaged 4,591 input and 462 out
 - A list can be incomplete. In one live test that I did not save, "every HCC" left out the kidney stage code.
 - The injection filter catches obvious wording only. A polite one can still reach the model.
 - The corpus is tiny, the ICD-10 table has ten codes, and its HCC numbers (V28) need checking against CMS. MEAT is an industry convention, not a CMS rule.
-- There is no login, and each request covers one patient with no conversation history.
+- There is no login, and each request covers one patient.
 
 ## Taking it further at RAAPID
 

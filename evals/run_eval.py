@@ -100,7 +100,8 @@ def main() -> int:
                   f"(plus {mean('retry_wait_ms') / 1000:.1f}s rate-limit wait), "
                   f"cost ${mean('estimated_cost_usd'):.5f}, repairs {sum(x['repairs'] for x in u)}")
     (config.ROOT / "evals" / "results" / f"{name}.json").write_text(json.dumps(
-        {"model": None if a.retrieval_only else config.LLM_MODEL, "passed": passed, "total": len(rows), "rows": rows}, indent=2))
+        {"model": None if a.retrieval_only else config.LLM_MODEL,
+         "second_reader": config.SECOND_CHECK_MODEL if config.SECOND_CHECK and not a.retrieval_only else None, "passed": passed, "total": len(rows), "rows": rows}, indent=2))
     return 0 if passed == len(rows) else 1
 
 
