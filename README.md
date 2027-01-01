@@ -2,16 +2,15 @@
 
 This is my submission for the RAAPID Applied AI Engineer assignment.
 
-You ask a question about a patient note or a coding policy. The service finds the right part of the documents, answers from it, and shows the exact sentence it used. If the documents don't have the answer, it says so. It does not guess.
+You ask a question about a patient note or a coding policy. The service finds the right part of the documents, answers from it, and shows the exact sentence or the lookup it used. If the documents don't have the answer, it says so. It does not guess.
 
 Example:
 
 ```
 Q: Is congestive heart failure supported for submission for PT-1001?
-A: Congestive heart failure appears only on the problem list carried forward in the
-   2026-03-02 urgent care note. [note-1001-b#2]
-   A condition that appears only on a problem list with no evaluation or treatment in the
-   same note is not supported and must not be submitted. [policy-meat#2]
+A: Congestive heart failure is not supported for submission for PT-1001 because it appears
+   only on a problem list with no MEAT element documented in any face-to-face encounter
+   note. [note-1001-b#2][note-1001-b#3][policy-meat#2][policy-meat#1]
 ```
 
 All patients, notes and policies here are made up. Please don't put real patient data in it.
@@ -54,7 +53,7 @@ SIMULATE_TOOL_TIMEOUT=icd10_lookup python -m app.cli --pretty "Which ICD-10 code
 
 1. Clean the question and hide things like phone numbers and SSNs.
 2. Search only the notes of the patient in the question, plus the policies.
-3. If a policy question matches nothing, stop here and say so. No model call is made. For a patient question, send that patient's main sections instead, because the words may just be different.
+3. If a question is off topic and matches nothing, stop here and say so. No model call is made. For a patient question, send that patient's main sections instead, because the words may just be different.
 4. Send the matching parts to the model. It can call two tools: `icd10_lookup` and `check_eligibility`.
 5. Check the model's answer with code. Is the quote real? Was the code looked up? Is the quote about the same disease as the code? Does the note say "possible"?
 6. Ask a second, different model whether each quote really supports its claim, and whether the question was answered. If it can't run, don't show the answer.
@@ -98,7 +97,7 @@ On a free plan the live runs are slow because of rate limits. Full answers are s
 ## What it can't do yet
 
 - A wrong answer with a real quote can still get through. The code checks are simple, and the second check is a model that can be wrong too. That is why a coder has to review it.
-- The search also works on words. In a test with 24 reworded questions, it found the right part 22 times.
+- The search also works on words. In a test with 24 reworded questions, it found the right part 22 times, and ranked it first 15 times.
 - It answers about one patient at a time and doesn't remember earlier questions.
 - If a code question matches no document, it says no, even when the code is in its lookup table.
 

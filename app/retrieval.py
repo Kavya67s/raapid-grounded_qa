@@ -48,6 +48,8 @@ TASK_TERMS = set(tokenize("icd 10 icd10 cm code hcc fit support submit document 
 CHART_TERMS = set(tokenize("""covered coverage cover eligible eligibility active plan member condition conditions
 diagnosis diagnoses medication medications medicine drug taking summarize summarise summary overview chart note
 notes visit date applies apply problem problems list every each anything everything evaluate evaluated reviewed"""))
+# A policy question with one of these is on topic even when its other words match badly.
+DOMAIN_TERMS = set(tokenize("hcc icd icd10 coder coders diagnosis diagnoses payer audit encounter telehealth meat radv"))
 ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
@@ -105,6 +107,11 @@ class VectorStore:
         notes: list[Hit] = []
         skipped = False
         policies = self._rank(tokens, is_policy, config.MIN_SCORE)[: config.TOP_K_POLICY]
+        if not policies and not patient_id and DOMAIN_TERMS & set(tokens):
+            # Word matching alone would refuse "What happens if a coder is inaccurate?". The scores
+            # are nearly tied here, so send every policy section that shares a word (the word budget
+            # still applies) and let the model decide whether one answers it.
+            policies = self._rank(tokens, is_policy, 0.01)
         if patient_id:
             is_note = lambda c: c.doc_type == "clinical_note" and c.patient_id == patient_id
             topic = [t for t in tokens if t not in TASK_TERMS | CHART_TERMS]

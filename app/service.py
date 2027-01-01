@@ -184,7 +184,10 @@ class GroundedQA:
             reasons.append("low_confidence")
         if patient and answer.claims:
             reasons.append("patient_answer_needs_certified_coder")
-            reasons += self._coverage_warnings(answer.claims, patient, hits)
+            warnings = self._coverage_warnings(answer.claims, patient, hits)
+            if warnings and confidence == "high":   # the code may be right, but it is not ready to submit
+                confidence = "medium"
+            reasons += warnings
         elif any(NEGATION.search(c.text) for c in answer.claims):
             reasons.append("policy_answer_is_negative_check_wording")
         return finish(status, [self._coverage_in_code(c, calls) for c in answer.claims], confidence, missing)

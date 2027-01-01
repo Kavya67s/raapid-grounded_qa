@@ -2,12 +2,12 @@
 
 ## What I built
 
-A small service that answers a coder's questions about clinical notes and coding policies, using only the documents it holds. I designed it around one question: if an auditor asked "where does it say that?", could the coder show the sentence? Each answer carries the quote it came from, though a real quote can still be the wrong one.
+A small service that answers a coder's questions about clinical notes and coding policies, using only the documents it holds. I designed it around one question: if an auditor asked "where does it say that?", could the coder show the sentence? Each claim carries its quote or its lookup, though a real quote can still be the wrong one.
 
 A question goes through these steps:
 
 1. Clean the text, redact obvious identifiers, and limit the search to the one patient named.
-2. Find relevant chunks. If a policy question matches nothing, refuse without calling the model.
+2. Find relevant chunks. If an off-topic question matches nothing, refuse without calling the model.
 3. Let the model call two mock tools, `icd10_lookup` and `check_eligibility`.
 4. The model finishes by calling `submit_answer`, whose arguments are the JSON schema.
 5. Check the answer with code rules, then with a second model call that reads each claim next to its evidence. If a check fails, tell the model why and let it try again, at most twice. After that the answer is withheld.
@@ -16,7 +16,7 @@ A question goes through these steps:
 
 **Chunking.** I split by section before size, because the same words mean different things under "Problem list" and "Assessment and plan". Chunks hold up to 90 words with one sentence of overlap, since a citation should point to a few lines and not a page. Retrieved text is capped at 900 words, so a long document is never sent whole, though a very short note can fit in full. I would read a very long chart one encounter at a time and combine the cited results.
 
-**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 22 times. I would add embeddings for long charts.
+**TF-IDF instead of embeddings.** For 30 chunks I chose something I can explain line by line. The cost is that it matches words, not meaning: "beta blocker" does not find carvedilol. When a patient's search finds nothing, the service gives the model that patient's main sections instead of claiming the fact is missing. A matched note also brings its results and assessment, and questions about codes get the assessment of every visit, because one visit may only list what another one assessed. On 24 reworded questions, the right chunk came back 22 times and ranked first 15 times. I would add embeddings for long charts.
 
 **Rules for what rules can settle.** Coverage is a yes/no fact, so code writes that sentence from the tool result and the model cannot get it backwards. Code also flags a suggested code if the visit falls outside coverage.
 
@@ -32,7 +32,7 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 **What I removed.** I first tried to catch wrong meaning with more word rules. They rejected some correct answers and still missed reworded mistakes. The second reader measured clearly better, so I deleted them.
 
-**Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment, an audit finding and a wrong patient record.
+**Where a person stays in the loop.** A certified coder reviews every answer about a patient before it reaches a chart or a payer. An unsupported code can mean an overpayment and an audit finding.
 
 **When things fail.** Empty search, tool timeout, malformed JSON, rate limits, a missing key, a model outage and endless tool calls are all handled and tested. One 150-second budget covers all retries, and a backup model, if one is set, is tried after one failure.
 
@@ -40,17 +40,17 @@ Both versions are in `app/prompts/`, and both get the same one-line example of t
 
 ## Evaluation
 
-Ten live questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and questions the model knows but the documents do not.
+Ten live questions cover supported, problem-list-only and "possible" diagnoses, eligibility, a planted instruction, an unknown patient, and facts missing from the documents.
 
 | Run | Answering model, second reader | Result |
 |---|---|---|
-| **Ten main questions, this version** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
-| **Five extra questions, this version** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
+| **Ten main questions, current design** | nemotron-3-ultra, intellect-4 | **10/10**, no repairs |
+| **Five extra questions, current design** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
 | Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
-| Five extra questions, older version | gpt-oss-120b, none | 4/5 |
-| Offline tests | none needed | 265 pass |
+| Five extra questions, older version | gpt-oss-120b / qwen3.8-27b, none | 4/5 and 5/5 |
+| Offline tests | none needed | 283 pass |
 
-Models differ because free plans have small daily limits. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
+Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I fixed some edge cases after these runs. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
 | Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
 |---|---|---|
@@ -59,20 +59,19 @@ Models differ because free plans have small daily limits. I also tested the chec
 | Yes/no mix-ups | 0/12, 10/10 | 11/12, 10/10 (gemma-4-26b) |
 | ICD-10 codes and HCCs | 8/12, 9/10 | 12/12, 9/10 (gemma-4-26b) |
 
-The one that got through was a false "no": that COPD had no MEAT evidence. I have since added the question to the reader's prompt.
+The one missed was a false "no" about COPD. These sets test single claims, not full answers.
 
-**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That is fixed, but ten questions are too few to find every problem like it.
+**10/10 looks better than the system is.** An older version also scored 10/10, yet "List every HCC supported for PT-1001" gave a confident wrong answer. That is fixed, but ten questions are too few.
 
 ## Cost and scale
 
-The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.15 and $0.60 per million tokens (common list prices for gpt-oss-120b), 1,000 questions a day would cost between $29 and $79 a month. Thousands of documents a day would hit the tokens-per-minute limit first, so I would put a queue in front before adding servers.
+The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.15 and $0.60 per million tokens (common list prices for gpt-oss-120b), 1,000 questions a day would cost about $79 a month. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
 
 ## Known limitations
 
-- The second reader is a model, so it can be wrong, and a few dozen test claims are too few to trust it alone.
+- The second reader is a model, so it can be wrong.
 - A wrong but related code may pass, such as E11.9 where E11.22 fits better. The coder has to catch this.
-- A list can be incomplete. In one live test that I did not save, "every HCC" left out the kidney stage code.
-- The injection filter catches obvious wording only. A polite one can still reach the model.
+- A list can be incomplete, and the injection filter catches obvious wording only.
 - The corpus is tiny, the ICD-10 table has ten codes, and its HCC numbers (V28) need checking against CMS. MEAT is an industry convention, not a CMS rule.
 
 ## Taking it further at RAAPID

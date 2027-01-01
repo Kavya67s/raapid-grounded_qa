@@ -302,6 +302,12 @@ def dates_in(text: str) -> set[str]:
     return found
 
 
+def months_in(text: str) -> set[str]:
+    """Months as YYYY-MM, for "in September 2026"."""
+    names = "|".join(MONTHS)
+    return {f"{year}-{MONTHS[m.lower()]:02}" for m, year in re.findall(rf"\b({names})[a-z]*\.?,? (\d{{4}})\b", text, re.I)}
+
+
 def states_a_fact(item: str, chunks: dict[str, Chunk]) -> bool:
     """missing_information has no citations, so it may not diagnose, advise, or deny what a note documents."""
     if re.search(r"\b(?:patient|PT-\d+) (?:has|have|had|is|was|should|needs|takes)\b(?! (?:no|not)\b)", item, re.I) or says_yes(item):
@@ -339,8 +345,10 @@ def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[Tool
             problems.append("[missing_info_states_fact] missing_information must only name what is missing. "
                             "Put facts in claims, with evidence.")
     # With no date in the question, coverage may be checked for a visit of this patient or for today.
-    asked_dates = dates_in(query) or {d for c in chunks.values() if c.doc_type == "clinical_note" for d in ISO_DATE.findall(c.title)} | {
-        date.today().isoformat()}
+    asked_dates, asked_months = dates_in(query), months_in(query)
+    if not asked_dates and not asked_months:
+        asked_dates = {date.today().isoformat()} | {
+            d for c in chunks.values() if c.doc_type == "clinical_note" for d in ISO_DATE.findall(c.title)}
     facts = []
     for n, claim in enumerate(ans.claims, 1):
         found: list[str] = []
@@ -349,8 +357,9 @@ def check_grounding(ans: ModelAnswer, chunks: dict[str, Chunk], tools: list[Tool
         found += check_claim(f)
         for ref in claim.tool_refs:
             used = ISO_DATE.findall(good_tools[ref].arguments) if ref in good_tools else []
-            if patient and set(used) - asked_dates:
-                found.append("[wrong_date] coverage was checked for a date that is neither in the question nor a visit date of this patient.")
+            if patient and any(d not in asked_dates and d[:7] not in asked_months for d in used):
+                found.append("[wrong_date] coverage was checked for a date that is neither in the question nor a visit date of "
+                             "this patient. If the question gives no exact date, ask for it in missing_information.")
         claim.meat = shown_meat(f)   # drop labels that the quote does not show
         problems += [p.replace("] ", f"] Claim {n}: ", 1) for p in found]
     # "The code for pneumonia is J18.9" is true, but alone it hides what this patient's note says.

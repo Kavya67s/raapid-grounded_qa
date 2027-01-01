@@ -13,6 +13,6 @@ Rewording is fine. Simple conclusions that follow directly are fine, such as 38 
 
 An item with "kind": "missing" is different. It should only name information that the documents do not contain. Mark it supported unless it states a fact, a diagnosis or advice, or unless "other_notes" clearly contains what it calls missing.
 
-Then compare the claims with the "question". If a part of it is not answered by any claim, by "also_stated" or by an item of kind "missing", say what in left_unanswered. Examples: the question asks about heart failure but the claims are only about diabetes, or it asks for every condition and "other_notes" shows a current one that is not listed. A clear "no" or "not documented" is an answer. Otherwise leave it empty.
+Then compare the claims with the "question". If a part of it is not answered by any claim, by "also_stated" or by an item of kind "missing", set question_answered to false and say what is missing in left_unanswered. Examples: the question asks about heart failure but the claims are only about diabetes, or it asks for every condition and "other_notes" shows a current one that is not listed. A clear "no" or "not documented" is an answer. Otherwise set question_answered to true and leave left_unanswered empty.
 
 First write a short reason, then the verdict. Give exactly one verdict per claim number.

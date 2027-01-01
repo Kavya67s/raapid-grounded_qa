@@ -71,7 +71,8 @@ class ChatClient:
                 raise   # another model would not help
             except LLMError as exc:
                 error = exc
-                self._resting[model] = time.monotonic() + exc.rest_s   # do not make every request rediscover this
+                if exc.rest_s:
+                    self._resting[model] = time.monotonic() + exc.rest_s   # do not make every request rediscover this
         raise error
 
     def _chat_one(self, body: dict, deadline: float | None, tries: int) -> tuple[dict, dict]:
@@ -98,8 +99,10 @@ class ChatClient:
                     raise BadGeneration(self._error_message(r), waited)
                 elif r.status_code in (401, 403):
                     raise SetupError(f"The model provider refused the API key ({last}).")
-                elif r.status_code == 404:
-                    raise LLMError(last)   # no such model: try the next one
+                elif r.status_code == 413:
+                    raise LLMError(last, rest_s=0)   # too long for this model only: try the next one
+                elif r.status_code in (402, 404):
+                    raise LLMError(last)   # no credit or no such model: try the next one
                 elif r.status_code != 429 and r.status_code < 500:
                     raise BadRequest(last)
                 try:

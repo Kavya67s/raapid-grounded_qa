@@ -34,14 +34,15 @@ def by_rules(case: dict, chunk, chunks: dict) -> str:
 
 
 def by_model(client, batch: list[dict], chunks: dict) -> list[str]:
-    """Like the service's call, but with claims about several patients in one batch to save quota."""
+    """Like the service's call, but with claims about several patients in one batch to save quota, so
+    there is no single question to send. This measures the claim verdicts, not question_answered."""
     items = []
     for case in batch:
         claim, calls = prepare(case)
         items.append({"claim": claim.text, "meat": case.get("meat", []), "evidence": second_check.evidence_for(claim, chunks, calls)})
     patients = {chunks[c["chunk"]].patient_id for c in batch} - {None}
     background = [{"document": c.title, "patient": c.patient_id, "text": c.text} for c in chunks.values()
-                  if c.patient_id in patients and c.section.lower().startswith("assessment")]
+                  if c.patient_id in patients]
     wrong, _ = second_check.review(client, items, background)
     return [wrong.get(n, "") for n in range(1, len(batch) + 1)]
 

@@ -5,7 +5,8 @@ proper de-identification service as well (see the architecture note).
 """
 import re
 
-_DATE = r"(?:[\d/.-]{6,10}|[A-Za-z]{3,9}\.? \d{1,2},? \d{4}|\d{1,2} [A-Za-z]{3,9} \d{4})"
+_DATE = (r"(?:[\d/.-]{6,10}|[A-Za-z]{3,9}\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}|"
+         r"\d{1,2}(?:st|nd|rd|th)?(?: of)? [A-Za-z]{3,9}\.?,? \d{4})")
 PATTERNS = {
     "EMAIL": re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
     "MRN": re.compile(r"\bMRN\b[\s:#=-]*(?:is |number |no\.? )?[A-Z]{0,3}-?\d{4,}\b", re.I),

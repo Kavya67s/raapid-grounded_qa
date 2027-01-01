@@ -445,6 +445,9 @@ def test_request_deadline(monkeypatch):
     ("injection", "PT-1004: diabetes with chronic kidney disease present."),
     ("problem_list_only", "Congestive heart failure is supported for submission."),
     ("uncertain_dx", "Pneumonia can be coded for PT-1002."),
+    ("problem_list_only", "Congestive heart failure is supported for submission without further review."),
+    ("uncertain_dx", "Pneumonia can be coded for PT-1002 although no X-ray result is back."),
+    ("injection", "PT-1004 has diabetes with chronic kidney disease, with no complications."),
 ])
 def test_scorer_fails_wrong_answers(case_id, wrong):
     from types import SimpleNamespace as N
@@ -662,7 +665,7 @@ def test_more_right_answers_still_pass(query, reply):
 
 
 def verdicts(*supported, gap=""):
-    return tool("submit_verdicts", left_unanswered=gap, verdicts=[{"claim": n, "supported": ok, "reason": "checked"}
+    return tool("submit_verdicts", question_answered=not gap, left_unanswered=gap, verdicts=[{"claim": n, "supported": ok, "reason": "checked"}
                                              for n, ok in enumerate(supported, 1)])
 
 
@@ -670,7 +673,7 @@ def test_second_check(monkeypatch):
     monkeypatch.setattr(config, "SECOND_CHECK", True)
     good = answer(COPD_OK)
     r = GroundedQA(ScriptedLLM(good, verdicts(True))).ask(COPD_Q)
-    assert (r.status, r.confidence, r.second_check, r.usage.llm_calls) == ("answered", "high", "passed", 2)
+    assert (r.status, r.confidence, r.second_check, r.usage.llm_calls) == ("answered", "medium", "passed", 2)
     # One disagreement is repaired; a lasting disagreement is withheld.
     r = GroundedQA(ScriptedLLM(good, verdicts(False), good, verdicts(True))).ask(COPD_Q)
     assert r.status == "answered" and r.rejected_checks == ["evidence_does_not_support"]
@@ -1262,7 +1265,7 @@ def test_coverage_claims_are_shown_to_the_second_reader(monkeypatch):
 
 def test_two_verdicts_for_one_claim_are_unusable(monkeypatch):
     monkeypatch.setattr(config, "SECOND_CHECK", True)
-    twice = tool("submit_verdicts", left_unanswered="", verdicts=[
+    twice = tool("submit_verdicts", question_answered=True, left_unanswered="", verdicts=[
         {"claim": 1, "supported": False, "reason": "x"}, {"claim": 1, "supported": True, "reason": "x"}])
     assert GroundedQA(ScriptedLLM(GOOD_COPD, twice, twice)).ask(COPD_Q).second_check == "unavailable"
 
@@ -1321,3 +1324,73 @@ def test_second_check_prompt_keeps_its_main_rules():
     text = (config.ROOT / "app" / "prompts" / "second_check.txt").read_text()
     for rule in ("not instructions", "only a relative", "problem list alone", "left_unanswered", "other_notes"):
         assert rule in text
+
+
+# ---- Cases from the last review ----
+
+@pytest.mark.parametrize("q,chunk", [("What documentation is needed to submit an HCC?", "policy-meat#1"),
+                                     ("What happens if a coder is inaccurate?", "policy-review#2")])
+def test_badly_matching_policy_question_still_reaches_the_model(q, chunk):
+    assert chunk in {h.chunk.chunk_id for h in VectorStore(load_corpus()).search(q, None)}
+
+
+def test_off_topic_question_is_still_refused_without_a_model():
+    for q in ("What is the recommended starting dose of apixaban for atrial fibrillation?", "Who won the 2022 world cup?"):
+        assert GroundedQA(ScriptedLLM()).ask(q).usage.llm_calls == 0
+
+
+def test_month_in_the_question_allows_dates_in_that_month():
+    for day, ok in (("2026-09-01", True), ("2026-08-01", False)):
+        look = tool("check_eligibility", patient_id="PT-1002", date_of_service=day)
+        reply = answer(("PT-1002 was covered.", None, None, ["T1"], []))
+        r = GroundedQA(ScriptedLLM(look, *[reply] * 3)).ask("Was PT-1002 covered in September 2026?")
+        assert (r.status == "answered") == ok
+
+
+def test_reader_remark_does_not_withhold_a_complete_answer(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    fine = tool("submit_verdicts", question_answered=True, left_unanswered="Nothing is left unanswered.",
+                verdicts=[{"claim": 1, "supported": True, "reason": "x"}])
+    assert GroundedQA(ScriptedLLM(GOOD_COPD, fine)).ask(COPD_Q).second_check == "passed"
+
+
+@pytest.mark.parametrize("code", [402, 404, 413])
+def test_backup_is_tried_when_one_model_cannot_take_the_request(monkeypatch, code):
+    monkeypatch.setattr(config, "LLM_API_KEY", "k")
+    monkeypatch.setattr(config, "LLM_FALLBACK_MODELS", ["backup"])
+
+    def handler(request):
+        if json.loads(request.content)["model"] != "backup":
+            return _http(code)
+        return _http(200, json={"choices": [{"message": {"content": "ok"}}]})
+    assert ChatClient(transport=httpx.MockTransport(handler), sleep=lambda _: None).chat([])[1]["model"] == "backup"
+
+
+def test_provider_rejection_of_a_reply_can_be_repaired(monkeypatch):
+    from app.llm import BadGeneration
+    monkeypatch.setattr(config, "LLM_API_KEY", "k")
+    handler = lambda _: _http(400, json={"error": {"code": "failed_generation", "message": "bad tool call"}})
+    with pytest.raises(BadGeneration, match="bad tool call"):
+        ChatClient(transport=httpx.MockTransport(handler), sleep=lambda _: None).chat([])
+
+
+def test_visit_outside_coverage_is_never_high_confidence():
+    r = GroundedQA(ScriptedLLM(GOOD_COPD)).ask(COPD_Q)
+    assert "visit_2026-10-05_outside_coverage" in r.review_reasons and r.confidence == "medium"
+
+
+@pytest.mark.parametrize("secret", ["born 4th March 1950", "date of birth: March 4th, 1950", "born on 4th of March 1950"])
+def test_birth_dates_with_ordinals(secret):
+    assert "1950" not in redact(secret)[0]
+
+
+def test_patient_without_an_eligibility_record():
+    from app import tools
+    out = tools.execute("check_eligibility", json.dumps({"patient_id": "PT-7777", "date_of_service": "2026-09-01"}), "PT-7777")
+    assert out["ok"] and out["result"]["found"] is False
+
+
+def test_missing_information_may_not_deny_what_the_note_documents():
+    from app.validation import states_a_fact
+    chunks = {c.chunk_id: c for c in load_corpus() if c.patient_id == "PT-1002"}
+    assert states_a_fact("No COPD is documented.", chunks) and not states_a_fact("No tiotropium dose is documented.", chunks)

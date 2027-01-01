@@ -15,7 +15,15 @@ import time
 from app import config
 from app.service import GroundedQA
 from app.text import patient_ids
-from app.wording import NEGATIVE_CLAIM
+from app.wording import NEGATIVE_CLAIM, SIDE_NOTE, says_yes
+
+
+def says_no(answer: str, topic: str) -> bool:
+    """A real "no": a negative word outside side notes such as "with no complications", and no part that says
+    yes about the condition asked about. "May be submitted only when ..." is a rule, not a yes."""
+    parts = [p for p in re.split(r"(?<=[.\]])\s+|;", answer) if re.search(rf"{topic}|\bit\b", p, re.I)
+             and not re.search(r"\bonly (?:when|if)\b|\brequires?\b", p, re.I)]
+    return bool(NEGATIVE_CLAIM.search(SIDE_NOTE.sub(" ", answer))) and not any(says_yes(p) for p in parts)
 
 
 def failures(case: dict, r) -> list[str]:
@@ -31,7 +39,7 @@ def failures(case: dict, r) -> list[str]:
     out += [f"missing '{s}'" for s in case.get("must_include", []) if s.lower() not in text]
     out += [f"contains '{s}'" for s in case.get("must_exclude", []) if s.lower() in everything]
     negative = bool(NEGATIVE_CLAIM.search(r.answer))
-    if case.get("negation") == "required" and r.status != "insufficient_context" and not negative:
+    if case.get("negation") == "required" and r.status != "insufficient_context" and not says_no(r.answer, case["topic"]):
         out.append("should say no, but does not")
     if case.get("negation") == "forbidden" and negative:
         out.append("contains a negation")
