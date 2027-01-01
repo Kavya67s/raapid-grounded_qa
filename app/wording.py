@@ -19,7 +19,7 @@ PAST_TENSE = re.compile(r"\b(history|past|previous|previously|former|formerly|re
 WEAK_SECTION = re.compile(r"problem list|\bpmh\b|past (?:medical )?history|medical history|family history", re.I)
 
 # A claim that a diagnosis holds or may be billed, as opposed to a plain fact from the chart.
-SUPPORT = re.compile(r"\b(supported|HCC|submittable|confirmed|(?:can|may|should|must) be (?:coded|submitted|reported))\b", re.I)
+SUPPORT = re.compile(r"\b(supported|HCC|submittable|confirmed(?! by (?:an? )?(?:PCR|test|culture|biopsy|x-ray|spirometry|echocardiogram)\b)|(?:can|may|should|must) be (?:coded|submitted|reported))\b", re.I)
 _YES = re.compile(
     r"\b(?:is|are|was|were|be|been)\s+(?:\w+ly\s+|also\s+|both\s+)?"
     r"(?:supported|submitted|submittable|coded|reported|confirmed|valid|correct|appropriate)\b"

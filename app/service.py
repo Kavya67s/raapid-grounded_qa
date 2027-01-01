@@ -226,19 +226,20 @@ class GroundedQA:
 
     def _second_check(self, answer: ModelAnswer, chunks: dict[str, Chunk], calls: list[ToolCall], usage: Usage,
                       checked: list[str], deadline: float, answered_by: str, query: str) -> list[str]:
-        """Let another model read each claim against its evidence. Coverage is worded by code, so skip it."""
+        """Let another model read each claim against its evidence. Coverage is worded by code, so it
+        gets no verdict, but the reader still sees it to judge whether the whole question was answered."""
         by_ref = {c.ref: c.name for c in calls}
         names, items, coverage = [], [], []
         for n, c in enumerate(answer.claims, 1):
             if any(by_ref.get(r) == "check_eligibility" for r in c.tool_refs):
-                coverage.append(c.text)
+                coverage.append(self._coverage_in_code(c, calls).text)   # the sentence the user will see
             else:
                 names.append(f"Claim {n}")
                 items.append({"claim": c.text, "meat": c.meat, "evidence": second_check.evidence_for(c, chunks, calls)})
         for text in answer.missing_information:   # shown to the user too, so it gets read too
             names.append("missing_information")
             items.append({"kind": "missing", "claim": text})
-        if not items:
+        if not items and not coverage:
             checked.append("not_run")
             return []
         background = [{"document": c.title, "section": c.section, "text": c.text} for c in chunks.values()

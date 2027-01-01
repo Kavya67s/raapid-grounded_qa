@@ -687,11 +687,18 @@ def test_answer_is_withheld_if_verdicts_stay_unusable(monkeypatch, bad):
     assert (r.status, r.second_check) == ("error", "unavailable")
 
 
-def test_coverage_is_not_sent_to_the_second_check(monkeypatch):
+def test_coverage_gets_no_verdict_but_the_question_is_still_checked(monkeypatch):
     monkeypatch.setattr(config, "SECOND_CHECK", True)
-    r = GroundedQA(ScriptedLLM(ELIG, answer(("PT-1002 was not covered.", None, None, ["T1"], [])))).ask(
-        "Was PT-1002 covered on 2026-10-05?")
-    assert r.status == "answered" and r.second_check == "not_run"
+    only_coverage = answer(("PT-1002 was not covered and takes tiotropium daily.", None, None, ["T1"], []))
+    llm = ScriptedLLM(ELIG, only_coverage, verdicts())
+    r = GroundedQA(llm).ask("Was PT-1002 covered on 2026-10-05?")
+    assert (r.status, r.second_check) == ("answered", "passed")
+    sent = payload_of(llm)
+    assert sent["claims"] == [] and sent["also_stated"] == [r.claims[0].text] and "tiotropium" not in r.claims[0].text
+    # Half an answer is not an answer.
+    llm = ScriptedLLM(ELIG, *[only_coverage, verdicts(gap="COPD")] * 3)
+    r = GroundedQA(llm).ask("Was PT-1002 covered on 2026-10-05, and is COPD supported?")
+    assert r.status == "error" and "question_not_answered" in r.rejected_checks
 
 
 def test_unproven_meat_labels_are_dropped():
@@ -998,6 +1005,7 @@ def test_error_text_from_the_provider_is_not_logged(monkeypatch, caplog):
     ("COPD for patient ID 1002?", {"PT-1002"}), ("Patient: 1002, COPD", {"PT-1002"}), ("pt.1002 COPD", {"PT-1002"}),
     ("patient no. 1002", {"PT-1002"}), ("PT-10011 COPD", {"PT-10011"}), ("Compare PT-1001 and 1002", {"PT-1001", "PT-1002"}),
     ("patients 1001, 1002", {"PT-1001", "PT-1002"}), ("PT-1001 and 2026 visits", {"PT-1001"}), ("PT-1001 has HCC 280", {"PT-1001"}),
+    ("PT-1001 and 1500 mg metformin: is that the dose?", {"PT-1001"}), ("PT-1001, 5000 steps a day", {"PT-1001"}),
 ])
 def test_patient_id_formats(text, ids):
     from app.text import patient_ids
@@ -1394,3 +1402,32 @@ def test_missing_information_may_not_deny_what_the_note_documents():
     from app.validation import states_a_fact
     chunks = {c.chunk_id: c for c in load_corpus() if c.patient_id == "PT-1002"}
     assert states_a_fact("No COPD is documented.", chunks) and not states_a_fact("No tiotropium dose is documented.", chunks)
+
+
+def test_search_quality_does_not_drop():
+    from evals.run_eval import reworded
+    assert reworded(GroundedQA(ScriptedLLM())) >= 22
+
+
+def test_kidney_function_finds_the_egfr():
+    hits = VectorStore(load_corpus()).search("How is the kidney function of PT-1001?", "PT-1001")
+    assert "note-1001-a#2" in {h.chunk.chunk_id for h in hits}
+
+
+def test_confirmed_by_a_lab_test_is_a_chart_fact():
+    from app.wording import SUPPORT
+    assert not SUPPORT.search("Influenza A was confirmed by PCR.") and SUPPORT.search("COPD is confirmed.")
+
+
+def test_resume_with_nothing_to_resume(monkeypatch, capsys):
+    import sys
+    from evals import run_eval
+    monkeypatch.setattr(config, "LLM_MODEL", "no-such-run")
+    monkeypatch.setattr(sys, "argv", ["run_eval", "--resume"])
+    assert run_eval.main() == 1 and "Nothing to resume" in capsys.readouterr().out
+
+
+def test_stray_verdict_is_ignored_when_there_are_no_claims(monkeypatch):
+    monkeypatch.setattr(config, "SECOND_CHECK", True)
+    reply = answer(("PT-1002 was not covered.", None, None, ["T1"], []))
+    assert GroundedQA(ScriptedLLM(ELIG, reply, verdicts(False))).ask("Was PT-1002 covered on 2026-10-05?").status == "answered"

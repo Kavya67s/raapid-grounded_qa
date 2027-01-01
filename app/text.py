@@ -5,7 +5,8 @@ _LOOKALIKES = str.maketrans({**dict.fromkeys("‐‑‒–—−", "-"), **dict.
                              **dict.fromkeys("“”", '"'), **dict.fromkeys("\u00a0\u202f\u2009", " ")})
 PATIENT_RE = re.compile(r"\bPT-\d{4,6}\b")   # a longer number is an unknown patient, not a missing one
 _WRITTEN = re.compile(r"\b(?:PT[\s_#.:-]{0,2}|patients?\s*(?:ID|no\.?|number)?\s*[:#]?\s*)(\d{4,6})\b", re.I)
-_SECOND = re.compile(r"(\bPT-\d{4,6}\s*(?:,|and|or|vs\.?|&|with)\s*)(?!(?:19|20)\d\d\b)(\d{4})\b(?!-)", re.I)   # "PT-1001 and 1002"
+_SECOND = re.compile(r"(\bPT-\d{4,6}\s*(?:,|and|or|vs\.?|&|with)\s*)(?!(?:19|20)\d\d\b)(\d{4})\b"
+                     r"(?!-|\s*(?:mg|mcg|g|ml|units?|iu|steps|calories|kcal|days?|hours?|times)\b)", re.I)   # "PT-1001 and 1002", not "and 1500 mg"
 
 
 def clean(text: str) -> str:

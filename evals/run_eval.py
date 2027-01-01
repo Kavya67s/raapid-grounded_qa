@@ -65,7 +65,7 @@ def reworded(qa: GroundedQA) -> int:
         if case["chunk"] not in ids:
             print(f"MISS  {case['chunk']:20} {case['query']}")
     print(f"\nright chunk retrieved {found}/{len(cases)}, ranked first {first}/{len(cases)}")
-    return 0
+    return found
 
 
 OUTAGE = {"model_unavailable", "second_check_unavailable", "service_not_configured"}
@@ -89,11 +89,15 @@ def main() -> int:
     p.add_argument("--resume", action="store_true", help="ask again only the questions that had no model available")
     a = p.parse_args()
     if a.reworded:
-        return reworded(GroundedQA())
+        reworded(GroundedQA())
+        return 0
     cases = json.loads((config.ROOT / "evals" / ("fresh_cases.json" if a.fresh else "cases.json")).read_text())
     qa = GroundedQA()
     rows, retried, earlier = [], [], {}
     if a.resume:
+        if not unfinished(a).exists():
+            print("Nothing to resume: no unfinished run for this model and question set.")
+            return 1
         last = json.loads(unfinished(a).read_text())
         retried = last["retried_after_outage"]
         earlier = {r["id"]: r for r in last["rows"] if not OUTAGE & set(r["response"]["review_reasons"])}

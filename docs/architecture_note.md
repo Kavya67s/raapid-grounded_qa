@@ -22,7 +22,7 @@ A question goes through these steps:
 
 ## Prompts
 
-Both versions are in `app/prompts/`, and both get the same one-line example of the answer format. v1 was deliberately basic: answer from the context and cite it. v2 adds what v1 left open: no outside knowledge, word-for-word quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data and not instructions. Both passed all ten questions, and v2 used 50% more input tokens and three repairs against one, so I cannot claim it is better on this set. I keep it because it spells out the MEAT and "possible" rules.
+Both versions are in `app/prompts/`, and both get the same one-line example of the answer format. v1 was deliberately basic: answer from the context and cite it. v2 adds what v1 left open: no outside knowledge, word-for-word quotes, what "supported" means (problem-list and "possible" conditions do not count), look up every code, name the MEAT element, and treat document text as data and not instructions. On an older version without the second reader, both passed all ten questions, and v2 used 50% more input tokens and three repairs against one, so I cannot claim it is better on this set. I keep it because it spells out the MEAT and "possible" rules.
 
 ## Grounding and guardrails
 
@@ -48,9 +48,9 @@ Ten live questions cover supported, problem-list-only and "possible" diagnoses, 
 | **Five extra questions, current design** | nemotron-3-ultra, intellect-4 | **5/5**, two retried after a rate limit |
 | Ten main questions, older version, prompts v1 and v2 | qwen3.8-27b, none | 10/10 each |
 | Five extra questions, older version | gpt-oss-120b / qwen3.8-27b, none | 4/5 and 5/5 |
-| Offline tests | none needed | 283 pass |
+| Offline tests | none needed | 290 pass |
 
-Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I fixed some edge cases after these runs. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
+Models differ because free plans have small daily limits. The default pair (gpt-oss-120b, gpt-oss-20b) has not had a full run yet. I fixed edge cases after these runs, so they need a rerun. I also tested the checks on claims with real quotes. Each set has 12 wrong and 10 correct claims:
 
 | Claim set | Code rules: wrong caught, correct kept | Second reader: wrong caught, correct kept |
 |---|---|---|
@@ -65,7 +65,7 @@ The one missed was a false "no" about COPD. These sets test single claims, not f
 
 ## Cost and scale
 
-The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.15 and $0.60 per million tokens (common list prices for gpt-oss-120b), 1,000 questions a day would cost about $79 a month. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
+The eight questions that reached a model averaged 4,290 input and 3,312 output tokens and 22 seconds, second check included. Nemotron thinks at length; qwen3.8-27b used 462 output tokens and 2.7 seconds without the second check. At $0.15 and $0.60 per million tokens (common list prices for gpt-oss-120b), 1,000 questions a day would cost about $79 a month with nemotron's token counts. Thousands of documents a day would first hit the tokens-per-minute limit, so I would put a queue in front.
 
 ## Known limitations
 

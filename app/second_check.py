@@ -46,7 +46,7 @@ def review(client, items: list[dict], background: list[dict], question: str = ""
         avoid=answered_by)
     try:
         reply = json.loads(message["tool_calls"][0]["function"]["arguments"])
-        rows = reply["verdicts"]
+        rows = reply["verdicts"] if items else []   # no claims: only the question is judged
         complete = reply["question_answered"] if question else True
         gap = str(reply.get("left_unanswered") or "a part of the question")[:200]
         verdicts = {int(r["claim"]): (r["supported"], str(r["reason"])[:200]) for r in rows}
